@@ -29,9 +29,9 @@ export const PrintableItinerary: React.FC<PrintableItineraryProps> = ({
         <div className="text-xs font-bold uppercase tracking-wider text-[#FF6B00]">
           PALAWAN ESCAPE — OFFLINE TRAVEL ITINERARY
         </div>
-        <h1 className="text-2xl font-extrabold mt-1">
+        <p className="text-2xl font-extrabold mt-1">
           Puerto Princesa · Port Barton · El Nido · Coron
-        </h1>
+        </p>
         <p className="text-xs text-slate-600 mt-1 tabular-nums">
           Dates: {tripSettings.startDate} to {tripSettings.endDate} · Travelers: {tripSettings.adults}{' '}
           {tripSettings.adults === 1 ? 'adult' : 'adults'} · Total Stops: {schedule.length}

@@ -20,8 +20,9 @@ import {
 } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
 import { Currency, FilterTab, HubId, PalawanSpot } from '../types/palawan';
+import { formatCount, formatNightlyRate } from '../utils/currency';
 import { PalawanImage } from './PalawanImage';
-import { PalawanMap } from './PalawanMap';
+import { PalawanMapLazy } from './PalawanMapLazy';
 import { SpotActionLinks } from './SpotActionLinks';
 
 interface SpatialAtlasProps {
@@ -73,12 +74,7 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
   const [expandedVerifyId, setExpandedVerifyId] = useState<string | null>(null);
   const activeHubInfo = PALAWAN_HUBS.find((h) => h.id === selectedHub);
 
-  const formatPrice = (usd?: number) => {
-    if (!usd) return null;
-    return currency === 'PHP'
-      ? `₱${Math.round(usd * 58).toLocaleString()} / nt`
-      : `$${usd.toLocaleString()} / nt`;
-  };
+  const formatPrice = (usd?: number) => formatNightlyRate(usd, currency);
 
   return (
     <section id="atlas" className="no-print py-10 sm:py-14">
@@ -292,12 +288,21 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
                             <span className="truncate font-medium">
                               {spot.hubName} · {spot.categoryLabel}
                             </span>
-                            <span className="inline-flex items-center gap-1 tabular-nums font-semibold text-white shrink-0">
+                            <span
+                              className="inline-flex items-center gap-1 tabular-nums font-semibold text-white shrink-0"
+                              title={
+                                spot.verification.ratingsVerified
+                                  ? `Verified rating source: ${spot.verification.ratingSource}`
+                                  : 'Editorial score — not sourced from a review platform'
+                              }
+                            >
                               <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                              {spot.rating.toFixed(1)}
-                              <span className="text-slate-400 font-normal">
-                                ({spot.reviewCount.toLocaleString()})
-                              </span>
+                              {spot.rating > 0 ? spot.rating.toFixed(1) : '—'}
+                              {spot.verification.ratingsVerified && spot.reviewCount > 0 && (
+                                <span className="text-slate-400 font-normal">
+                                  ({formatCount(spot.reviewCount)})
+                                </span>
+                              )}
                             </span>
                           </div>
 
@@ -471,7 +476,7 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
 
           {/* Right 6 Columns: Sticky Full-Height Open-Source Map */}
           <div className="lg:col-span-6 lg:sticky lg:top-20 min-w-0" id="palawan-map-container">
-            <PalawanMap
+            <PalawanMapLazy
               spots={spots}
               selectedHub={selectedHub}
               focusedSpotId={focusedSpotId}

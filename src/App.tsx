@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { AdminBackOfficeModal } from './components/AdminBackOfficeModal';
 import { AgentRegistryPanel } from './components/AgentRegistryPanel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { HeroBanner } from './components/HeroBanner';
 import { HighlightsBento } from './components/HighlightsBento';
 import { ItineraryDrawer } from './components/ItineraryDrawer';
@@ -16,7 +17,14 @@ import { PrintableItinerary } from './components/PrintableItinerary';
 import { SpatialAtlas } from './components/SpatialAtlas';
 import { PALAWAN_SPOTS } from './data/palawanData';
 import { FilterTab, HubId, ItineraryItem, PalawanSpot, TripSettings } from './types/palawan';
-import { loadSpotsCatalog, resetSpotsCatalog, saveSpotsCatalog } from './utils/spotStorage';
+import { matchesDeterministicQuery } from './utils/search';
+import {
+  deleteMediaBlob,
+  loadSpotsCatalog,
+  resetSpotsCatalog,
+  saveSpotsCatalog,
+} from './utils/spotStorage';
+import { sanitizeItinerary, sanitizeTripSettings } from './utils/validate';
 
 const STORAGE_ITINERARY_KEY = 'palawan_escape_itinerary_v1';
 const STORAGE_SETTINGS_KEY = 'palawan_escape_settings_v1';
@@ -43,42 +51,39 @@ const DEFAULT_SETTINGS: TripSettings = {
   currency: 'USD',
 };
 
-function matchesDeterministicQuery(spot: PalawanSpot, rawQuery: string): boolean {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return true;
-
-  const priceMatch = q.match(/under\s*\$?(\d+)/);
-  let remaining = q;
-  if (priceMatch) {
-    const maxUsd = Number(priceMatch[1]);
-    if (!spot.priceUsd || spot.priceUsd > maxUsd) {
-      return false;
-    }
-    remaining = q.replace(priceMatch[0], '').trim();
+const readJson = (key: string): unknown => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
   }
+};
 
-  if (!remaining) return true;
+const writeJson = (key: string, value: unknown): boolean => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+};
 
-  const haystack = [
-    spot.name,
-    spot.hubName,
-    spot.locationLabel,
-    spot.category,
-    spot.categoryLabel,
-    spot.description,
-    spot.verification.authority,
-    spot.verification.registryKind,
-    ...spot.highlights,
-  ]
-    .join(' ')
-    .toLowerCase();
+const BUNDLED_SPOT_IDS = new Set(PALAWAN_SPOTS.map((s) => s.id));
 
-  const tokens = remaining.split(/\s+/).filter(Boolean);
-  return tokens.every((token) => haystack.includes(token));
-}
+/**
+ * The curated 6-day route, validated against the *current* catalog so a route
+ * entry whose spot was deleted is dropped rather than silently broken.
+ * Returns an empty list when nothing in the route survives.
+ */
+const buildDefaultItinerary = (spotIds: ReadonlySet<string>): ItineraryItem[] =>
+  sanitizeItinerary(RECOMMENDED_ITINERARY, spotIds) ?? [];
 
 export default function App() {
   const [spots, setSpots] = useState<PalawanSpot[]>(PALAWAN_SPOTS);
+  const [catalogHydrated, setCatalogHydrated] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const [selectedHub, setSelectedHub] = useState<HubId>('all');
   const [activeCategory, setActiveCategory] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,164 +93,220 @@ export default function App() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminEditSpotId, setAdminEditSpotId] = useState<string | null>(null);
 
+  const noticeTimer = useRef<number | null>(null);
+  const showNotice = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 6000);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    },
+    []
+  );
+
   const [tripSettings, setTripSettings] = useState<TripSettings>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_SETTINGS_KEY);
-      if (saved) return { ...DEFAULT_SETTINGS, ...JSON.parse(saved) };
-    } catch {
-      // Fallback to default settings if storage is unavailable
-    }
-    return DEFAULT_SETTINGS;
+    const saved = sanitizeTripSettings(readJson(STORAGE_SETTINGS_KEY));
+    return saved ? { ...DEFAULT_SETTINGS, ...saved } : DEFAULT_SETTINGS;
   });
 
   const [itineraryItems, setItineraryItems] = useState<ItineraryItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_ITINERARY_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Fallback to classic Palawan route
-    }
-    return RECOMMENDED_ITINERARY;
+    const saved = sanitizeItinerary(
+      readJson(STORAGE_ITINERARY_KEY),
+      new Set(PALAWAN_SPOTS.map((s) => s.id))
+    );
+    return saved ?? buildDefaultItinerary(BUNDLED_SPOT_IDS);
   });
+
+  /* ---------------------------------------------------------------------- */
+  /* Catalog hydration                                                       */
+  /* ---------------------------------------------------------------------- */
 
   useEffect(() => {
     let active = true;
-    void loadSpotsCatalog().then((loaded) => {
-      if (active) setSpots(loaded);
+    void loadSpotsCatalog().then((result) => {
+      if (!active) return;
+      setSpots(result.spots);
+      setCatalogHydrated(true);
+      if (result.warning) showNotice(result.warning);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [showNotice]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Persistence (side effects live outside state updaters)                  */
+  /* ---------------------------------------------------------------------- */
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_ITINERARY_KEY, JSON.stringify(itineraryItems));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [itineraryItems]);
+    if (!catalogHydrated) return;
+    void saveSpotsCatalog(spots).catch((error: unknown) => {
+      showNotice(
+        error instanceof Error ? error.message : 'Your catalog changes could not be saved.'
+      );
+    });
+  }, [spots, catalogHydrated, showNotice]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(tripSettings));
-    } catch {
-      // Ignore storage quota errors
+    if (!writeJson(STORAGE_SETTINGS_KEY, tripSettings)) {
+      showNotice('Trip settings could not be saved in this browser.');
     }
-  }, [tripSettings]);
+  }, [tripSettings, showNotice]);
+
+  useEffect(() => {
+    if (!writeJson(STORAGE_ITINERARY_KEY, itineraryItems)) {
+      showNotice('Your itinerary could not be saved in this browser.');
+    }
+  }, [itineraryItems, showNotice]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Derived data                                                            */
+  /* ---------------------------------------------------------------------- */
+
+  const knownSpotIds = useMemo(() => new Set(spots.map((s) => s.id)), [spots]);
 
   const itineraryIds = useMemo(
     () => new Set(itineraryItems.map((i) => i.spotId)),
     [itineraryItems]
   );
 
-  const highlightSpots = useMemo(() => {
-    return spots.filter((spot) => {
-      const matchHub = selectedHub === 'all' || spot.hub === selectedHub;
-      const matchCat = activeCategory === 'all' || spot.category === activeCategory;
-      return matchHub && matchCat;
-    });
-  }, [spots, selectedHub, activeCategory]);
+  const highlightSpots = useMemo(
+    () =>
+      spots.filter(
+        (spot) =>
+          (selectedHub === 'all' || spot.hub === selectedHub) &&
+          (activeCategory === 'all' || spot.category === activeCategory)
+      ),
+    [spots, selectedHub, activeCategory]
+  );
 
-  const atlasSpots = useMemo(() => {
-    return spots.filter((spot) => {
-      const matchHub = selectedHub === 'all' || spot.hub === selectedHub;
-      const matchCat = activeCategory === 'all' || spot.category === activeCategory;
-      const matchQuery = matchesDeterministicQuery(spot, searchQuery);
-      return matchHub && matchCat && matchQuery;
-    });
-  }, [spots, selectedHub, activeCategory, searchQuery]);
+  const atlasSpots = useMemo(
+    () => highlightSpots.filter((spot) => matchesDeterministicQuery(spot, searchQuery)),
+    [highlightSpots, searchQuery]
+  );
 
   const detailSpot = useMemo(
     () => spots.find((s) => s.id === detailSpotId) ?? null,
     [spots, detailSpotId]
   );
 
-  const handleToggleItinerary = (spot: PalawanSpot) => {
+  /* ---------------------------------------------------------------------- */
+  /* Handlers                                                                */
+  /* ---------------------------------------------------------------------- */
+
+  const handleToggleItinerary = useCallback((spot: PalawanSpot) => {
     setItineraryItems((prev) => {
-      const exists = prev.some((item) => item.spotId === spot.id);
-      if (exists) {
+      if (prev.some((item) => item.spotId === spot.id)) {
         return prev.filter((item) => item.spotId !== spot.id);
       }
       return [...prev, { spotId: spot.id, day: spot.recommendedDay, notes: '' }];
     });
-  };
+  }, []);
 
-  const handleUpdateDay = (spotId: string, day: number) => {
+  const handleUpdateDay = useCallback((spotId: string, day: number) => {
     setItineraryItems((prev) =>
       prev.map((item) => (item.spotId === spotId ? { ...item, day } : item))
     );
-  };
+  }, []);
 
-  const handleUpdateNotes = (spotId: string, notes: string) => {
+  const handleUpdateNotes = useCallback((spotId: string, notes: string) => {
     setItineraryItems((prev) =>
       prev.map((item) => (item.spotId === spotId ? { ...item, notes } : item))
     );
-  };
+  }, []);
 
-  const handleRemoveSpot = (spotId: string) => {
+  const handleRemoveSpot = useCallback((spotId: string) => {
     setItineraryItems((prev) => prev.filter((item) => item.spotId !== spotId));
-  };
+  }, []);
 
-  const handleSaveCatalogSpot = (updated: PalawanSpot) => {
+  const handleSaveCatalogSpot = useCallback((updated: PalawanSpot) => {
     setSpots((prev) => {
       const exists = prev.some((s) => s.id === updated.id);
-      const next = exists
-        ? prev.map((s) => (s.id === updated.id ? updated : s))
-        : [updated, ...prev];
-      void saveSpotsCatalog(next);
-      return next;
+      return exists ? prev.map((s) => (s.id === updated.id ? updated : s)) : [updated, ...prev];
     });
-  };
+  }, []);
 
-  const handleDeleteCatalogSpot = (spotId: string) => {
-    setSpots((prev) => {
-      const next = prev.filter((s) => s.id !== spotId);
-      void saveSpotsCatalog(next);
-      return next;
-    });
-    setItineraryItems((prev) => prev.filter((item) => item.spotId !== spotId));
-    if (detailSpotId === spotId) setDetailSpotId(null);
-    if (focusedSpotId === spotId) setFocusedSpotId(null);
-  };
+  const handleDeleteCatalogSpot = useCallback(
+    (spotId: string) => {
+      const target = spots.find((s) => s.id === spotId);
+      setSpots((prev) => prev.filter((s) => s.id !== spotId));
+      setItineraryItems((prev) => prev.filter((item) => item.spotId !== spotId));
+      if (detailSpotId === spotId) setDetailSpotId(null);
+      if (focusedSpotId === spotId) setFocusedSpotId(null);
+      if (target?.imageMediaKey) void deleteMediaBlob(target.imageMediaKey);
+      if (target?.videoMediaKey) void deleteMediaBlob(target.videoMediaKey);
+    },
+    [spots, detailSpotId, focusedSpotId]
+  );
 
-  const handleResetCatalog = () => {
-    void resetSpotsCatalog().then((restored) => {
+  const handleResetCatalog = useCallback(async () => {
+    try {
+      const restored = await resetSpotsCatalog();
       setSpots(restored);
-    });
-  };
+      setItineraryItems((prev) => prev.filter((item) => restored.some((s) => s.id === item.spotId)));
+      showNotice('Restored the default Palawan catalog.');
+    } catch (error) {
+      showNotice(
+        error instanceof Error ? error.message : 'Could not reset the catalog. Please try again.'
+      );
+    }
+  }, [showNotice]);
 
-  const handleShowOnMap = (spot: PalawanSpot) => {
+  const handleShowOnMap = useCallback((spot: PalawanSpot) => {
     setFocusedSpotId(spot.id);
-    const el = document.getElementById('palawan-map-container');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  };
+    document
+      .getElementById('palawan-map-container')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, []);
 
-  const scrollToAtlas = () => {
-    const el = document.getElementById('atlas');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const scrollToAtlas = useCallback(() => {
+    document.getElementById('atlas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  const handleOpenAdmin = useCallback((spotId: string | null = null) => {
+    setAdminEditSpotId(spotId);
+    setAdminOpen(true);
+  }, []);
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#071426] text-slate-50">
+        <a
+          href="#atlas"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#0D9488] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        >
+          Skip to the map
+        </a>
+
         <Navbar
           currency={tripSettings.currency}
           onCurrencyChange={(currency) => setTripSettings((prev) => ({ ...prev, currency }))}
           itineraryCount={itineraryItems.length}
           onOpenItinerary={() => setDrawerOpen(true)}
-          onOpenAdmin={() => {
-            setAdminEditSpotId(null);
-            setAdminOpen(true);
-          }}
+          onOpenAdmin={() => handleOpenAdmin(null)}
         />
+
+        {notice && (
+          <div
+            role="status"
+            className="no-print mx-auto mt-2 max-w-[1380px] px-3 sm:px-6 lg:px-8"
+          >
+            <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-500/12 px-4 py-2.5 text-xs font-medium text-amber-100">
+              <span>{notice}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="shrink-0 font-semibold text-amber-200 hover:text-white"
+                aria-label="Dismiss notification"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         <main className="w-full max-w-full overflow-x-clip">
           <HeroBanner
@@ -255,9 +316,7 @@ export default function App() {
             activeCategory={activeCategory}
             onSelectCategory={setActiveCategory}
             tripSettings={tripSettings}
-            onUpdateTripSettings={(patch) =>
-              setTripSettings((prev) => ({ ...prev, ...patch }))
-            }
+            onUpdateTripSettings={(patch) => setTripSettings((prev) => ({ ...prev, ...patch }))}
             onSearchSubmit={scrollToAtlas}
             onOpenDetail={(spot) => setDetailSpotId(spot.id)}
           />
@@ -273,26 +332,31 @@ export default function App() {
             onOpenDetail={(spot) => setDetailSpotId(spot.id)}
           />
 
-          <SpatialAtlas
-            spots={atlasSpots}
-            selectedHub={selectedHub}
-            onSelectHub={setSelectedHub}
-            activeCategory={activeCategory}
-            onSelectCategory={setActiveCategory}
-            searchQuery={searchQuery}
-            onSearchQueryChange={setSearchQuery}
-            focusedSpotId={focusedSpotId}
-            onFocusSpot={(id) => setFocusedSpotId(id)}
-            currency={tripSettings.currency}
-            itineraryIds={itineraryIds}
-            onToggleItinerary={handleToggleItinerary}
-            onOpenDetail={(spot) => setDetailSpotId(spot.id)}
-          />
+          <ErrorBoundary label="the spatial atlas">
+            <SpatialAtlas
+              spots={atlasSpots}
+              selectedHub={selectedHub}
+              onSelectHub={setSelectedHub}
+              activeCategory={activeCategory}
+              onSelectCategory={setActiveCategory}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              focusedSpotId={focusedSpotId}
+              onFocusSpot={setFocusedSpotId}
+              currency={tripSettings.currency}
+              itineraryIds={itineraryIds}
+              onToggleItinerary={handleToggleItinerary}
+              onOpenDetail={(spot) => setDetailSpotId(spot.id)}
+            />
+          </ErrorBoundary>
 
-          <AgentRegistryPanel
-            spots={atlasSpots}
-            onFocusSpot={(id) => setFocusedSpotId(id)}
-          />
+          <ErrorBoundary label="the verification registry">
+            <AgentRegistryPanel
+              spots={spots}
+              onFocusSpot={setFocusedSpotId}
+              currency={tripSettings.currency}
+            />
+          </ErrorBoundary>
         </main>
 
         {/* Quiet Editorial Footer */}
@@ -303,17 +367,14 @@ export default function App() {
               <span className="mx-2 text-slate-500">·</span>
               <span>
                 Puerto Princesa, Port Barton, El Nido &amp; Coron · OpenStreetMap &amp; Schema.org
-                verified
+                data export
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
               <button
                 type="button"
-                onClick={() => {
-                  setAdminEditSpotId(null);
-                  setAdminOpen(true);
-                }}
+                onClick={() => handleOpenAdmin(null)}
                 className="font-semibold text-white hover:text-[#2DD4BF] underline underline-offset-2 cursor-pointer"
               >
                 Open Back Office ({spots.length})
@@ -329,42 +390,51 @@ export default function App() {
           </div>
         </footer>
 
-        <LocationDetailModal
-          spot={detailSpot}
-          currency={tripSettings.currency}
-          inTrip={detailSpot ? itineraryIds.has(detailSpot.id) : false}
-          onClose={() => setDetailSpotId(null)}
-          onToggleItinerary={handleToggleItinerary}
-          onFocusOnMap={handleShowOnMap}
-          onEditSpot={(spot) => {
-            setAdminEditSpotId(spot.id);
-            setAdminOpen(true);
-          }}
-        />
+        <ErrorBoundary label="the location card">
+          <LocationDetailModal
+            spot={detailSpot}
+            currency={tripSettings.currency}
+            inTrip={detailSpot ? itineraryIds.has(detailSpot.id) : false}
+            onClose={() => setDetailSpotId(null)}
+            onToggleItinerary={handleToggleItinerary}
+            onFocusOnMap={handleShowOnMap}
+            onEditSpot={(spot) => handleOpenAdmin(spot.id)}
+          />
+        </ErrorBoundary>
 
-        <AdminBackOfficeModal
-          open={adminOpen}
-          spots={spots}
-          initialEditSpotId={adminEditSpotId}
-          onClose={() => {
-            setAdminOpen(false);
-            setAdminEditSpotId(null);
-          }}
-          onSaveSpot={handleSaveCatalogSpot}
-          onDeleteSpot={handleDeleteCatalogSpot}
-          onResetDefaults={handleResetCatalog}
-        />
+        <ErrorBoundary label="the back office">
+          <AdminBackOfficeModal
+            open={adminOpen}
+            spots={spots}
+            initialEditSpotId={adminEditSpotId}
+            onClose={() => {
+              setAdminOpen(false);
+              setAdminEditSpotId(null);
+            }}
+            onSaveSpot={handleSaveCatalogSpot}
+            onDeleteSpot={handleDeleteCatalogSpot}
+            onResetDefaults={handleResetCatalog}
+            onNotice={showNotice}
+          />
+        </ErrorBoundary>
 
         <ItineraryDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          items={itineraryItems}
+          items={itineraryItems.filter((item) => knownSpotIds.has(item.spotId))}
           spots={spots}
           tripSettings={tripSettings}
           onUpdateDay={handleUpdateDay}
           onUpdateNotes={handleUpdateNotes}
           onRemoveSpot={handleRemoveSpot}
-          onLoadRecommended={() => setItineraryItems(RECOMMENDED_ITINERARY)}
+          onLoadRecommended={() => {
+            const recommended = buildDefaultItinerary(knownSpotIds);
+            if (recommended.length === 0) {
+              showNotice('The classic route is unavailable because its stops were removed.');
+              return;
+            }
+            setItineraryItems(recommended);
+          }}
           onClearAll={() => setItineraryItems([])}
         />
 

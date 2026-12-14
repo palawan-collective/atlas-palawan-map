@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   Download,
@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useDialog } from '../hooks/useDialog';
 import { ItineraryItem, PalawanSpot, TripSettings } from '../types/palawan';
 import {
   buildOrderedSchedule,
@@ -42,6 +43,15 @@ export const ItineraryDrawer: React.FC<ItineraryDrawerProps> = ({
   onClearAll,
 }) => {
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const feedbackTimer = useRef<number | null>(null);
+  const dialogRef = useDialog<HTMLDivElement>({ open, onClose });
+
+  useEffect(
+    () => () => {
+      if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
+    },
+    []
+  );
 
   if (!open) return null;
 
@@ -49,7 +59,8 @@ export const ItineraryDrawer: React.FC<ItineraryDrawerProps> = ({
 
   const notify = (msg: string) => {
     setFeedbackMsg(msg);
-    setTimeout(() => setFeedbackMsg(null), 3200);
+    if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = window.setTimeout(() => setFeedbackMsg(null), 3200);
   };
 
   const handleDownloadHtml = () => {
@@ -72,6 +83,8 @@ export const ItineraryDrawer: React.FC<ItineraryDrawerProps> = ({
   return (
     <div className="no-print fixed inset-0 z-50 flex justify-end bg-[#040B16]/75 backdrop-blur-xs">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="w-full max-w-lg bg-[#0D1F38] text-white h-full border-l border-white/12 shadow-2xl flex flex-col justify-between overflow-hidden"
         role="dialog"
         aria-modal="true"
@@ -99,7 +112,7 @@ export const ItineraryDrawer: React.FC<ItineraryDrawerProps> = ({
         </div>
 
         {/* Saved Stops List */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 sm:px-6 py-5 space-y-4 min-w-0">
+        <div className="scroll-pane flex-1 overflow-y-auto overflow-x-hidden px-5 sm:px-6 py-5 space-y-4 min-w-0">
           {feedbackMsg && (
             <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2.5 text-xs font-medium text-emerald-200">
               {feedbackMsg}

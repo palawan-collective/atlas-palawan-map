@@ -15,8 +15,13 @@ import { ExternalLink, Layers, Maximize2, ShieldCheck, WifiOff } from 'lucide-re
 import { PALAWAN_HUBS } from '../data/palawanData';
 import { HubId, MapLayerStyle, PalawanSpot, SpotCategory } from '../types/palawan';
 
+/**
+ * The worker is served from the app's base URL, so the map still works when
+ * the site is deployed under a sub-path (e.g. /atlas/) rather than the domain
+ * root. `import.meta.env.BASE_URL` is always '/' by default.
+ */
 if (typeof window !== 'undefined') {
-  setWorkerUrl('/maplibre-gl-worker.mjs');
+  setWorkerUrl(`${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`);
 }
 
 interface PalawanMapProps {
@@ -283,6 +288,9 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
 
     map.on('style.load', () => {
       setTileError(false);
+      // A successful load means tiles are reachable again, so stop forcing the
+      // raster fallback for the rest of the session.
+      fallbackActiveRef.current = false;
       ensureArchipelagoSpineLayer(map);
     });
 

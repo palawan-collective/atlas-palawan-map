@@ -18,7 +18,10 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { useDialog } from '../hooks/useDialog';
 import { Currency, PalawanSpot } from '../types/palawan';
+import { formatNightlyRate } from '../utils/currency';
+import { useMediaSrc } from '../hooks/useMediaSrc';
 import { PalawanImage } from './PalawanImage';
 import { SpotActionLinks } from './SpotActionLinks';
 
@@ -43,27 +46,19 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
 }) => {
   const [mediaMode, setMediaMode] = useState<'photo' | 'video'>('photo');
   const [copiedCoords, setCopiedCoords] = useState(false);
+  const dialogRef = useDialog<HTMLElement>({ open: Boolean(spot), onClose });
+  const imageSrc = useMediaSrc(spot?.imageMediaKey, spot?.imageUrl ?? '');
+  const mediaSrc = useMediaSrc(
+    spot?.videoMediaKey,
+    spot?.videoUrl ?? ''
+  );
 
   useEffect(() => {
-    setMediaMode(spot?.videoUrl ? 'video' : 'photo');
+    setMediaMode(spot?.videoUrl || spot?.videoMediaKey ? 'video' : 'photo');
     setCopiedCoords(false);
-  }, [spot?.id, spot?.videoUrl]);
+  }, [spot?.id, spot?.videoUrl, spot?.videoMediaKey]);
 
-  useEffect(() => {
-    if (!spot) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [spot, onClose]);
-
-  const formatRate = (usd?: number) => {
-    if (!usd) return null;
-    return currency === 'PHP'
-      ? `₱${Math.round(usd * 58).toLocaleString()} / night`
-      : `$${usd.toLocaleString()} / night`;
-  };
+  const formatRate = (usd?: number) => formatNightlyRate(usd, currency, 'long');
 
   const handleCopyGps = async () => {
     if (!spot) return;
@@ -97,6 +92,8 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
 
           {/* Uniform Sleek Pop-Up Curated Card (Mobile Sheet -> Centered Tablet/Desktop Card) */}
           <motion.article
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, y: 28, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.98 }}
@@ -110,9 +107,9 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
 
             {/* Top Media Stage (Photo or Video) */}
             <div className="relative aspect-[16/10] sm:aspect-[21/10] bg-[#061224] shrink-0 overflow-hidden">
-              {mediaMode === 'video' && spot.videoUrl ? (
+              {mediaMode === 'video' && mediaSrc ? (
                 <video
-                  src={spot.videoUrl}
+                  src={mediaSrc}
                   controls
                   autoPlay
                   loop
@@ -122,7 +119,7 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
                 />
               ) : (
                 <PalawanImage
-                  src={spot.imageUrl}
+                  src={imageSrc}
                   alt={spot.name}
                   theme={spot.category}
                   className="w-full h-full"
@@ -140,7 +137,7 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
                     <span>{spot.verification.registryKind}</span>
                   </span>
 
-                  {spot.videoUrl && (
+                  {mediaSrc && (
                     <div className="spatial-glass-dark rounded-full p-0.5 inline-flex items-center border border-white/15">
                       <button
                         type="button"
@@ -224,7 +221,7 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 space-y-5 min-w-0">
+            <div className="scroll-pane flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 space-y-5 min-w-0">
               {/* Location Subtitle + 4-Tile Coastal Telemetry Grid */}
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
                 <MapPin className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" />

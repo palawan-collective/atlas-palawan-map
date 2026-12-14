@@ -14,9 +14,16 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { useDialog } from '../hooks/useDialog';
+import { useMediaSrc } from '../hooks/useMediaSrc';
 import { PALAWAN_HUBS } from '../data/palawanData';
 import { HubId, PalawanSpot, SpotCategory, VerificationProvenance } from '../types/palawan';
-import { readFileAsDataUrl } from '../utils/spotStorage';
+import {
+  MAX_MEDIA_BYTES,
+  MAX_VIDEO_BYTES,
+  readFileAsDataUrl,
+  saveMediaBlob,
+} from '../utils/spotStorage';
 import { PalawanImage } from './PalawanImage';
 
 interface AdminBackOfficeModalProps {
@@ -26,7 +33,9 @@ interface AdminBackOfficeModalProps {
   onClose: () => void;
   onSaveSpot: (spot: PalawanSpot) => void;
   onDeleteSpot: (spotId: string) => void;
-  onResetDefaults: () => void;
+  onResetDefaults: () => void | Promise<void>;
+  /** Optional host-level notification channel for failures. */
+  onNotice?: (message: string) => void;
 }
 
 const HUB_DEFAULT_COORDS: Record<Exclude<HubId, 'all'>, { name: string; lat: number; lng: number }> = {
@@ -54,8 +63,8 @@ function createBlankSpot(): PalawanSpot {
     categoryLabel: 'Hidden Lagoon',
     lat: 11.195,
     lng: 119.365,
-    rating: 4.8,
-    reviewCount: 120,
+    rating: 0,
+    reviewCount: 0,
     description: '',
     highlights: ['Verified location', 'Open-source GPS pin'],
     bestTime: '08:00 AM – 04:00 PM',
@@ -80,12 +89,14 @@ function createBlankSpot(): PalawanSpot {
       tiktokUrl: '',
     },
     verification: {
-      authority: 'Palawan Back Office Curated Entry',
-      registryKind: 'Municipal Tourism LGU',
-      coordinateSource: 'Admin GPS Pin',
-      bookingVerified: true,
-      lastChecked: '2026-12',
-      fieldNote: 'Added via Back Office Admin editor.',
+      authority: 'Palawan Back Office curated entry',
+      registryKind: 'Community-Curated Entry',
+      coordinateSource: 'Manual admin pin',
+      bookingVerified: false,
+      lastChecked: new Date().toISOString().slice(0, 7),
+      fieldNote: 'Added via the Back Office editor. Not independently verified yet.',
+      ratingSource: undefined,
+      ratingsVerified: false,
     },
   };
 }
@@ -98,6 +109,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
   onSaveSpot,
   onDeleteSpot,
   onResetDefaults,
+  onNotice,
 }) => {
   const [search, setSearch] = useState('');
   const [hubFilter, setHubFilter] = useState<HubId>('all');
@@ -109,7 +121,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const statusTimer = useRef<number | null>(null);
+  const dialogRef = useDialog<HTMLDivElement>({ open, onClose });
 
+  // Only react to the dialog opening or to a *new* edit target. Depending on
+  // `spots` here used to re-populate the draft right after a save, making the
+  // form spring back open as if the save had failed.
   useEffect(() => {
     if (!open) return;
     if (initialEditSpotId) {
@@ -121,7 +138,18 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
       }
     }
     setDraft(null);
-  }, [open, initialEditSpotId, spots]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialEditSpotId]);
+
+  useEffect(
+    () => () => {
+      if (statusTimer.current !== null) window.clearTimeout(statusTimer.current);
+    },
+    []
+  );
+
+  const imageSrc = useMediaSrc(draft?.imageMediaKey, draft?.imageUrl ?? '');
+  const videoSrc = useMediaSrc(draft?.videoMediaKey, draft?.videoUrl ?? '');
 
   const filteredSpots = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -140,7 +168,13 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
 
   const showToast = (msg: string) => {
     setStatusMessage(msg);
-    setTimeout(() => setStatusMessage(null), 2800);
+    if (statusTimer.current !== null) window.clearTimeout(statusTimer.current);
+    statusTimer.current = window.setTimeout(() => setStatusMessage(null), 3200);
+  };
+
+  const reportFailure = (msg: string) => {
+    showToast(msg);
+    onNotice?.(msg);
   };
 
   const startEdit = (spot: PalawanSpot) => {
@@ -156,33 +190,63 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
     setConfirmDeleteId(null);
   };
 
-  const handleImageFile = async (file?: File) => {
-    if (!file || !draft) return;
+  const formatMb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
+
+  /**
+   * Uploads are kept in a dedicated IndexedDB store and referenced by key, so
+   * a large photo/video never bloats (or blows the quota of) the catalog.
+   * Inline `data:` URLs are only used as a last resort.
+   */
+  const storeMedia = async (file: File, kind: 'image' | 'video') => {
+    if (!draft) return;
+    const limit = kind === 'image' ? MAX_MEDIA_BYTES : MAX_VIDEO_BYTES;
+    if (file.size > limit) {
+      reportFailure(
+        `That ${kind} is ${formatMb(file.size)}. The limit is ${formatMb(
+          limit
+        )} — try a smaller file or paste a link instead.`
+      );
+      return;
+    }
+
     setMediaBusy(true);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setDraft({ ...draft, imageUrl: dataUrl });
-      showToast(`Loaded image "${file.name}" from device.`);
-    } catch {
-      showToast('Could not read selected image file.');
+      const key = await saveMediaBlob(file, file.name);
+      setDraft((current) =>
+        current
+          ? kind === 'image'
+            ? { ...current, imageMediaKey: key, imageUrl: '' }
+            : { ...current, videoMediaKey: key, videoUrl: '' }
+          : current
+      );
+      showToast(`Stored ${kind} "${file.name}" on this device.`);
+    } catch (error) {
+      // Storage may be blocked (private mode, quota). Fall back to an inline
+      // copy for this session rather than losing the file.
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        setDraft((current) =>
+          current
+            ? kind === 'image'
+              ? { ...current, imageUrl: dataUrl, imageMediaKey: undefined }
+              : { ...current, videoUrl: dataUrl, videoMediaKey: undefined }
+            : current
+        );
+        reportFailure(
+          error instanceof Error
+            ? `${error.message} The file is used for this session only.`
+            : 'The file could not be stored and is used for this session only.'
+        );
+      } catch {
+        reportFailure('That file could not be read. Try a different file.');
+      }
     } finally {
       setMediaBusy(false);
     }
   };
 
-  const handleVideoFile = async (file?: File) => {
-    if (!file || !draft) return;
-    setMediaBusy(true);
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setDraft({ ...draft, videoUrl: dataUrl });
-      showToast(`Loaded video "${file.name}" from device.`);
-    } catch {
-      showToast('Could not read selected video file.');
-    } finally {
-      setMediaBusy(false);
-    }
-  };
+  const handleImageFile = (file?: File) => (file ? storeMedia(file, 'image') : Promise.resolve());
+  const handleVideoFile = (file?: File) => (file ? storeMedia(file, 'video') : Promise.resolve());
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,20 +261,34 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
       .map((s) => s.trim())
       .filter(Boolean);
 
+    if (!Number.isFinite(draft.lat) || !Number.isFinite(draft.lng)) {
+      showToast('Enter valid latitude and longitude before saving.');
+      return;
+    }
+
     const cleaned: PalawanSpot = {
       ...draft,
       name: draft.name.trim(),
       locationLabel: draft.locationLabel.trim() || draft.hubName,
       description: draft.description.trim() || 'Curated Palawan island stop.',
       highlights: parsedHighlights.length > 0 ? parsedHighlights : ['Curated Palawan stop'],
-      lat: Number.isFinite(draft.lat) ? draft.lat : 11.195,
-      lng: Number.isFinite(draft.lng) ? draft.lng : 119.365,
-      rating: Number.isFinite(draft.rating) ? Math.min(5, Math.max(1, draft.rating)) : 4.8,
+      lat: draft.lat,
+      lng: draft.lng,
+      rating: Number.isFinite(draft.rating) ? Math.min(5, Math.max(1, draft.rating)) : 0,
+      reviewCount: Number.isFinite(draft.reviewCount) ? Math.max(0, draft.reviewCount) : 0,
       videoUrl: draft.videoUrl?.trim() || undefined,
+      imageUrl: draft.imageUrl?.trim() || '',
+      // An entry saved here has not been re-audited, so its ratings must not be
+      // published as verified data unless the source is explicitly recorded.
+      verification: {
+        ...draft.verification,
+        ratingsVerified: Boolean(draft.verification.ratingSource) && draft.verification.ratingsVerified === true,
+      },
     };
 
     onSaveSpot(cleaned);
-    showToast(`Saved "${cleaned.name}" to catalog.`);
+    // The catalog is persisted by the host; a failure surfaces there instead.
+    showToast(`Saved "${cleaned.name}".`);
     setDraft(null);
   };
 
@@ -221,7 +299,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
       aria-modal="true"
       aria-label="Back Office Location & Media Manager"
     >
-      <div className="w-full max-w-6xl h-[94vh] sm:h-[88vh] bg-[#071426] text-slate-50 rounded-t-[28px] sm:rounded-[28px] overflow-hidden flex flex-col shadow-2xl border border-white/15 min-w-0">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-6xl h-[94vh] sm:h-[88vh] bg-[#071426] text-slate-50 rounded-t-[28px] sm:rounded-[28px] overflow-hidden flex flex-col shadow-2xl border border-white/15 min-w-0"
+      >
         {/* Top Back-Office Header */}
         <header className="bg-[#0A192F] px-5 sm:px-6 py-4 border-b border-white/12 flex items-center justify-between gap-4 shrink-0">
           <div>
@@ -237,14 +319,17 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
             <button
               type="button"
               onClick={() => {
-                onResetDefaults();
                 setDraft(null);
-                showToast('Restored default mock Palawan catalog.');
+                void Promise.resolve(onResetDefaults()).catch((error: unknown) =>
+                  reportFailure(
+                    error instanceof Error ? error.message : 'Could not reset the catalog.'
+                  )
+                );
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#132B4D] hover:bg-[#193863] border border-white/12 text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset Mock Data</span>
+              <span className="hidden sm:inline">Reset to defaults</span>
             </button>
 
             <button
@@ -290,6 +375,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search spots, hubs, or stays..."
+                  data-autofocus
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-medium text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2DD4BF]/35"
                 />
               </div>
@@ -323,7 +409,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            <div className="scroll-pane flex-1 overflow-y-auto p-3 space-y-2">
               {filteredSpots.map((spot) => {
                 const isSelected = draft?.id === spot.id;
                 const isConfirmingDelete = confirmDeleteId === spot.id;
@@ -409,7 +495,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
 
           {/* Right Editor Form Pane */}
           <section
-            className={`lg:col-span-7 overflow-y-auto overflow-x-hidden p-5 sm:p-6 min-w-0 ${
+            className={`scroll-pane lg:col-span-7 overflow-y-auto overflow-x-hidden p-5 sm:p-6 min-w-0 ${
               draft ? 'block' : 'hidden lg:flex lg:items-center lg:justify-center'
             }`}
           >
@@ -469,7 +555,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                     <div className="space-y-2">
                       <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#132B4D] border border-white/12">
                         <PalawanImage
-                          src={draft.imageUrl}
+                          src={imageSrc}
                           alt={draft.name || 'Preview'}
                           theme={draft.category}
                           className="w-full h-full"
@@ -494,10 +580,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           <Upload className="w-3 h-3" />
                           <span>Upload Photo</span>
                         </button>
-                        {draft.imageUrl && (
+                        {(draft.imageUrl || draft.imageMediaKey) && (
                           <button
                             type="button"
-                            onClick={() => setDraft({ ...draft, imageUrl: '' })}
+                            onClick={() =>
+                              setDraft({ ...draft, imageUrl: '', imageMediaKey: undefined })
+                            }
                             className="text-[11px] font-medium text-slate-300 hover:text-rose-300 cursor-pointer"
                           >
                             Clear
@@ -508,11 +596,15 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         <ImageIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <input
                           type="url"
-                          value={draft.imageUrl.startsWith('data:') ? '' : draft.imageUrl}
+                          value={
+                            draft.imageUrl.startsWith('data:') || draft.imageMediaKey
+                              ? ''
+                              : draft.imageUrl
+                          }
                           onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
                           placeholder={
-                            draft.imageUrl.startsWith('data:')
-                              ? 'Device image uploaded'
+                            draft.imageMediaKey || draft.imageUrl.startsWith('data:')
+                              ? 'Uploaded from device'
                               : 'Or paste image URL...'
                           }
                           className="w-full px-2.5 py-1.5 rounded-lg bg-[#132B4D] border border-white/12 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
@@ -523,9 +615,9 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                     {/* Video Control */}
                     <div className="space-y-2">
                       <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#061224] border border-white/12 flex items-center justify-center">
-                        {draft.videoUrl ? (
+                        {videoSrc ? (
                           <video
-                            src={draft.videoUrl}
+                            src={videoSrc}
                             controls
                             muted
                             className="w-full h-full object-cover"
@@ -556,10 +648,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           <Upload className="w-3 h-3" />
                           <span>Upload Video</span>
                         </button>
-                        {draft.videoUrl && (
+                        {(draft.videoUrl || draft.videoMediaKey) && (
                           <button
                             type="button"
-                            onClick={() => setDraft({ ...draft, videoUrl: '' })}
+                            onClick={() =>
+                              setDraft({ ...draft, videoUrl: '', videoMediaKey: undefined })
+                            }
                             className="text-[11px] font-medium text-rose-300 hover:text-rose-200 cursor-pointer"
                           >
                             Remove Video
@@ -571,14 +665,14 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         <input
                           type="url"
                           value={
-                            draft.videoUrl && !draft.videoUrl.startsWith('data:')
+                            draft.videoUrl && !draft.videoUrl.startsWith('data:') && !draft.videoMediaKey
                               ? draft.videoUrl
                               : ''
                           }
                           onChange={(e) => setDraft({ ...draft, videoUrl: e.target.value })}
                           placeholder={
-                            draft.videoUrl?.startsWith('data:')
-                              ? 'Device video uploaded'
+                            draft.videoMediaKey || draft.videoUrl?.startsWith('data:')
+                              ? 'Uploaded from device'
                               : 'Or paste MP4/WebM URL...'
                           }
                           className="w-full px-2.5 py-1.5 rounded-lg bg-[#132B4D] border border-white/12 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
@@ -983,6 +1077,40 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         <option value="Ancestral Domain / CADT">Ancestral Domain / CADT</option>
                       </select>
                     </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Rating Source
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.verification.ratingSource ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: {
+                              ...draft.verification,
+                              ratingSource: e.target.value || undefined,
+                            },
+                          })
+                        }
+                        placeholder="e.g. Google Maps, 2026-11 snapshot"
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Reviews (count)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={draft.reviewCount}
+                        onChange={(e) =>
+                          setDraft({ ...draft, reviewCount: Number(e.target.value) })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                      />
+                    </div>
                     <div className="flex items-end pb-1.5">
                       <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
                         <input
@@ -993,7 +1121,32 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           }
                           className="rounded border-white/25 accent-[#0D9488]"
                         />
-                        <span>Feature in Top Field Plates</span>
+                        <span>Feature in highlights</span>
+                      </label>
+                    </div>
+                    <div className="flex items-end pb-1.5">
+                      <label className="inline-flex items-start gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draft.verification.ratingsVerified === true}
+                          disabled={!draft.verification.ratingSource}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              verification: {
+                                ...draft.verification,
+                                ratingsVerified: e.target.checked,
+                              },
+                            })
+                          }
+                          className="mt-0.5 rounded border-white/25 accent-[#0D9488] disabled:opacity-40"
+                        />
+                        <span>
+                          Rating checked against this source
+                          <span className="block font-normal text-[10px] text-slate-400">
+                            Required before the score is published to JSON-LD / GeoJSON.
+                          </span>
+                        </span>
                       </label>
                     </div>
                   </div>

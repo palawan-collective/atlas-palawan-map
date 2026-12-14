@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Code2, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
-import { PalawanSpot } from '../types/palawan';
+import { Currency, PalawanSpot } from '../types/palawan';
+import { formatNightlyRate } from '../utils/currency';
 import {
   buildGeoJsonFeatureCollection,
   buildSchemaOrgGraph,
@@ -12,11 +13,16 @@ import { SpotActionLinks } from './SpotActionLinks';
 interface AgentRegistryPanelProps {
   spots: PalawanSpot[];
   onFocusSpot: (spotId: string) => void;
+  currency: Currency;
 }
 
 type InspectorTab = 'registry' | 'geojson' | 'jsonld';
 
-export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, onFocusSpot }) => {
+export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
+  spots,
+  onFocusSpot,
+  currency,
+}) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('registry');
   const [copied, setCopied] = useState(false);
 
@@ -71,16 +77,17 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                 <span>Human &amp; Agent Interoperability Layer</span>
               </div>
               <h2 className="mt-2 font-display text-2xl sm:text-[34px] font-extrabold tracking-tight leading-[1.1] [text-wrap:balance]">
-                First-class verification &amp;{' '}
+                Transparent provenance &amp;{' '}
                 <span className="font-editorial italic font-medium text-amber-300">
                   machine-readable
                 </span>{' '}
                 provenance.
               </h2>
               <p className="mt-2.5 text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Every business and natural landmark in this atlas is anchored to municipal tourism
-                registries, ancestral domain boards, OpenStreetMap coordinates, and verified
-                official domains—exposed live as Schema.org JSON-LD and RFC 7946 GeoJSON.
+                Every place in this atlas carries a provenance record: the authority it was
+                checked against, where its coordinates came from, and when it was last reviewed.
+                The full catalog is exposed as Schema.org JSON-LD and RFC 7946 GeoJSON. Ratings
+                are only published as structured data when their source is recorded.
               </p>
             </div>
 
@@ -222,7 +229,7 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                               Locate Pin on Map
                             </button>
                             <span className="text-slate-400 tabular-nums">
-                              {stay.priceUsd ? `From $${stay.priceUsd}/nt` : stay.feeNote}
+                              {formatNightlyRate(stay.priceUsd, currency) ?? stay.feeNote}
                             </span>
                           </div>
                         </div>
@@ -267,7 +274,7 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                 </div>
               </div>
 
-              <pre className="rounded-2xl bg-black/50 border border-white/10 p-4 text-[11px] font-mono-tech text-slate-200 whitespace-pre-wrap break-words max-w-full max-h-[360px] overflow-y-auto leading-relaxed">
+              <pre className="scroll-pane rounded-2xl bg-black/50 border border-white/10 p-4 text-[11px] font-mono-tech text-slate-200 whitespace-pre-wrap break-words max-w-full max-h-[360px] overflow-y-auto leading-relaxed">
                 {activeTab === 'geojson' ? geoJsonString : schemaOrgString}
               </pre>
             </div>

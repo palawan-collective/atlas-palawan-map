@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Currency, FilterTab, PalawanSpot } from '../types/palawan';
+import { formatCount, formatNightlyRate } from '../utils/currency';
 import { PalawanImage } from './PalawanImage';
 import { SpotActionLinks } from './SpotActionLinks';
 
@@ -49,12 +50,7 @@ export const HighlightsBento: React.FC<HighlightsBentoProps> = ({
   const pool = prioritized.length >= 3 ? prioritized : spots;
   const featuredCards = pool.slice(0, 3);
 
-  const formatRate = (usd?: number) => {
-    if (!usd) return null;
-    return currency === 'PHP'
-      ? `₱${Math.round(usd * 58).toLocaleString()} / nt`
-      : `$${usd.toLocaleString()} / nt`;
-  };
+  const formatRate = (usd?: number) => formatNightlyRate(usd, currency);
 
   return (
     <section id="highlights" className="no-print py-8 sm:py-12">
@@ -158,12 +154,26 @@ export const HighlightsBento: React.FC<HighlightsBentoProps> = ({
                         <span className="truncate font-medium">
                           {spot.hubName} · {spot.categoryLabel}
                         </span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-white tabular-nums shrink-0">
+                        <span
+                          className="inline-flex items-center gap-1 font-semibold text-white tabular-nums shrink-0"
+                          title={
+                            spot.verification.ratingsVerified
+                              ? `Verified rating source: ${spot.verification.ratingSource}`
+                              : 'Editorial score — not sourced from a review platform'
+                          }
+                        >
                           <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                          {spot.rating.toFixed(1)}
-                          <span className="text-slate-400 font-normal">
-                            ({spot.reviewCount.toLocaleString()})
-                          </span>
+                          {spot.rating > 0 ? spot.rating.toFixed(1) : '—'}
+                          {spot.verification.ratingsVerified && spot.reviewCount > 0 && (
+                            <span className="text-slate-400 font-normal">
+                              ({formatCount(spot.reviewCount)})
+                            </span>
+                          )}
+                          {!spot.verification.ratingsVerified && (
+                            <span className="text-[10px] font-normal uppercase tracking-wide text-slate-400">
+                              editorial
+                            </span>
+                          )}
                         </span>
                       </div>
 

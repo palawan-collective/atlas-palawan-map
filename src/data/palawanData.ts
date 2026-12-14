@@ -132,7 +132,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     accessMode: 'Coastal Road',
     feeNote: 'Free public beach access',
     recommendedDay: 1,
-    imageUrl: wikiImg('Puerto Princesa.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://citytourism.puertoprincesa.ph',
       officialLabel: 'Visitor Guide',
@@ -213,7 +214,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     priceUsd: 135,
     feeNote: 'From $135 / night',
     recommendedDay: 1,
-    imageUrl: wikiImg('Barlas Island, Honda Bay, Palawan, Philippines.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.sheridanbeachresort.com',
       officialLabel: 'Official Site',
@@ -257,7 +259,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     priceUsd: 165,
     feeNote: 'From $165 / night',
     recommendedDay: 1,
-    imageUrl: wikiImg('Puerto Princesa.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.princesagardenisland.com',
       officialLabel: 'Official Site',
@@ -343,7 +346,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     accessMode: 'Scooter / Van',
     feeNote: 'Free access',
     recommendedDay: 2,
-    imageUrl: wikiImg('Nacpan Beach.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://sanvicente.gov.ph',
       officialLabel: 'San Vicente Guide',
@@ -383,7 +387,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     accessMode: 'Island Boat',
     feeNote: '₱200 marine sanctuary pass',
     recommendedDay: 2,
-    imageUrl: wikiImg('Coral, Bacuit Bay, El Nido, Palawan, Philippines.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://sanvicente.gov.ph',
       officialLabel: 'Marine Park Info',
@@ -424,7 +429,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     priceUsd: 120,
     feeNote: 'From $120 / night',
     recommendedDay: 2,
-    imageUrl: wikiImg('Port Barton, Girl, Palawan, Philippines.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://secretparadiseresort.com',
       officialLabel: 'Official Site',
@@ -468,7 +474,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     priceUsd: 55,
     feeNote: 'From $55 / night',
     recommendedDay: 2,
-    imageUrl: wikiImg('Port Barton, Village, Palawan, Philippines.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://sanvicente.gov.ph',
       officialLabel: 'Village Directory',
@@ -715,7 +722,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     accessMode: 'Tricycle / Walk',
     feeNote: 'Free public beach',
     recommendedDay: 3,
-    imageUrl: wikiImg('Limestone island in Bacuit Bay, El Nido, Palawan, Philippines.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.elnidotourism.ph',
       officialLabel: 'El Nido Tourism',
@@ -755,7 +763,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     accessMode: 'Tour B Boat',
     feeNote: 'Included in Tour B',
     recommendedDay: 4,
-    imageUrl: wikiImg('Island lagoon, Bacuit Bay, Palawan, Philippines.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.elnidotourism.ph',
       officialLabel: 'El Nido Tourism',
@@ -797,7 +806,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     feeNote: 'From $590 / night (full board)',
     recommendedDay: 3,
     featuredInOffers: true,
-    imageUrl: wikiImg('El Nido Palawan Big Lagoon.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.elnidoresorts.com',
       officialLabel: 'Official Site',
@@ -841,7 +851,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     priceUsd: 210,
     feeNote: 'From $210 / night',
     recommendedDay: 3,
-    imageUrl: wikiImg('Nacpan Beach.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.sedahotels.com/hotel/view/11/seda-lio',
       officialLabel: 'Official Site',
@@ -1007,7 +1018,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     accessMode: 'Outrigger Boat',
     feeNote: '₱250 island entrance fee',
     recommendedDay: 6,
-    imageUrl: wikiImg('Siete Pecados (Coron, Palawan; 03-16-2024).jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.coron.gov.ph',
       officialLabel: 'Coron Tourism',
@@ -1048,7 +1060,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     priceUsd: 380,
     feeNote: 'From $380 / night',
     recommendedDay: 5,
-    imageUrl: wikiImg('Kayangan Lake - Coron, Palawan.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.twoseasonsresorts.com',
       officialLabel: 'Official Site',
@@ -1092,7 +1105,8 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     priceUsd: 295,
     feeNote: 'From $295 / night',
     recommendedDay: 6,
-    imageUrl: wikiImg('Twin Lagoon Coron Palawan.jpg'),
+    // TODO(media): add a verified Wikimedia Commons photo for this exact place.
+    imageUrl: '',
     bookingLinks: {
       officialUrl: 'https://www.discoverycoron.com',
       officialLabel: 'Official Site',
@@ -1144,6 +1158,14 @@ const HUB_OTA_DEFAULTS: Record<
 
 type HubIdFallback = PalawanSpot['hub'] | 'all';
 
+const EDITORIAL_RATING_SOURCE = 'Editorial assessment — not sourced from a review platform';
+
+/**
+ * Adds OTA fallback links and guarantees that every spot carries explicit
+ * rating provenance. Spots without a verified `ratingSource` are flagged
+ * `ratingsVerified: false`, which withholds their score from machine-readable
+ * exports (Schema.org aggregateRating) while keeping it visible in the UI.
+ */
 export const PALAWAN_SPOTS: PalawanSpot[] = RAW_PALAWAN_SPOTS.map((spot) => {
   const otaFallback = HUB_OTA_DEFAULTS[spot.hub];
   return {
@@ -1151,6 +1173,11 @@ export const PALAWAN_SPOTS: PalawanSpot[] = RAW_PALAWAN_SPOTS.map((spot) => {
     bookingLinks: {
       ...otaFallback,
       ...spot.bookingLinks,
+    },
+    verification: {
+      ...spot.verification,
+      ratingSource: spot.verification.ratingSource ?? EDITORIAL_RATING_SOURCE,
+      ratingsVerified: spot.verification.ratingsVerified ?? false,
     },
   };
 });

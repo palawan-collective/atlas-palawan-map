@@ -1,6 +1,0 @@
-{
-  "name": "PALAWAN ESCAPE",
-  "description": "Curated Palawan island guide featuring top-rated beaches, hidden lagoons, and verified accommodations across Puerto Princesa, Port Barton, El Nido, and Coron with interactive open-source maps and offline itinerary exports.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

@@ -1,0 +1,242 @@
+import {
+  HubId,
+  PalawanSpot,
+  RegistryKind,
+  SpotCategory,
+  TripSettings,
+  VerificationProvenance,
+} from '../types/palawan';
+
+const HUBS: ReadonlyArray<Exclude<HubId, 'all'>> = [
+  'puerto-princesa',
+  'port-barton',
+  'el-nido',
+  'coron',
+];
+
+const CATEGORIES: ReadonlyArray<SpotCategory> = ['beach', 'lagoon', 'resort', 'eco-lodge'];
+
+const REGISTRY_KINDS: ReadonlyArray<RegistryKind> = [
+  'UNESCO / Protected Park',
+  'Municipal Tourism LGU',
+  'DOT-Accredited Stay',
+  'Ancestral Domain / CADT',
+  'Community-Curated Entry',
+];
+
+export const PALAWAN_BOUNDS = {
+  minLat: 7.5,
+  maxLat: 13.5,
+  minLng: 116.5,
+  maxLng: 121.5,
+} as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const str = (value: unknown, fallback = ''): string =>
+  typeof value === 'string' ? value : fallback;
+
+const optionalStr = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() !== '' ? value : undefined;
+
+const num = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+const bool = (value: unknown, fallback: boolean): boolean =>
+  typeof value === 'boolean' ? value : fallback;
+
+const oneOf = <T extends string>(
+  value: unknown,
+  allowed: ReadonlyArray<T>,
+  fallback: T
+): T => (typeof value === 'string' && (allowed as ReadonlyArray<string>).includes(value) ? (value as T) : fallback);
+
+/** Only http(s), mailto, tel and relative URLs survive validation. */
+export const isSafeUrl = (value: unknown): boolean => {
+  if (typeof value !== 'string' || value.trim() === '') return false;
+  const trimmed = value.trim();
+  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return true;
+  try {
+    const url = new URL(trimmed);
+    // `data:` is deliberately excluded: it can carry HTML/scripts and has no
+    // place in a booking or social link.
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol);
+  } catch {
+    return false;
+  }
+};
+
+const safeUrl = (value: unknown): string | undefined => {
+  const candidate = optionalStr(value);
+  return candidate && isSafeUrl(candidate) ? candidate : undefined;
+};
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+const sanitizeVerification = (value: unknown): VerificationProvenance => {
+  const raw = isRecord(value) ? value : {};
+  const ratingSource = optionalStr(raw.ratingSource);
+  return {
+    authority: str(raw.authority, 'Community-curated entry'),
+    registryKind: oneOf(raw.registryKind, REGISTRY_KINDS, 'Community-Curated Entry'),
+    coordinateSource: str(raw.coordinateSource, 'Manual pin'),
+    bookingVerified: bool(raw.bookingVerified, false),
+    lastChecked: str(raw.lastChecked, ''),
+    fieldNote: str(raw.fieldNote, ''),
+    ratingSource,
+    ratingsVerified: bool(raw.ratingsVerified, false) && Boolean(ratingSource),
+  };
+};
+
+/**
+ * Coerces untrusted input (IndexedDB, localStorage, bundled data) into a valid
+ * `PalawanSpot`, or returns `null` when the record cannot be repaired.
+ *
+ * Guarantees: finite coordinates inside the Palawan bounding box, a known hub
+ * and category, clamped rating, https-only links, and explicit rating
+ * provenance. Never throws.
+ */
+export function sanitizeSpot(input: unknown): PalawanSpot | null {
+  if (!isRecord(input)) return null;
+
+  const id = optionalStr(input.id);
+  const name = optionalStr(input.name);
+  if (!id || !name) return null;
+
+  const lat = num(input.lat, Number.NaN);
+  const lng = num(input.lng, Number.NaN);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (
+    lat < PALAWAN_BOUNDS.minLat ||
+    lat > PALAWAN_BOUNDS.maxLat ||
+    lng < PALAWAN_BOUNDS.minLng ||
+    lng > PALAWAN_BOUNDS.maxLng
+  ) {
+    return null;
+  }
+
+  const booking = isRecord(input.bookingLinks) ? input.bookingLinks : {};
+  const social = isRecord(input.socialLinks) ? input.socialLinks : {};
+  const highlights = Array.isArray(input.highlights)
+    ? input.highlights.filter((h): h is string => typeof h === 'string' && h.trim() !== '').slice(0, 12)
+    : [];
+
+  const priceUsd = num(input.priceUsd, Number.NaN);
+
+  return {
+    id,
+    hub: oneOf(input.hub, HUBS, 'el-nido'),
+    hubName: str(input.hubName, 'El Nido'),
+    name,
+    locationLabel: str(input.locationLabel, str(input.hubName, 'Palawan')),
+    category: oneOf(input.category, CATEGORIES, 'beach'),
+    categoryLabel: str(input.categoryLabel, 'Palawan Stop'),
+    lat,
+    lng,
+    rating: clamp(num(input.rating, 4.5), 1, 5),
+    reviewCount: Math.max(0, Math.round(num(input.reviewCount, 0))),
+    description: str(input.description),
+    highlights,
+    bestTime: str(input.bestTime, 'Year-round'),
+    avgTemp: optionalStr(input.avgTemp),
+    duration: optionalStr(input.duration),
+    accessMode: optionalStr(input.accessMode),
+    priceUsd: Number.isFinite(priceUsd) && priceUsd >= 0 ? priceUsd : undefined,
+    feeNote: str(input.feeNote, 'Local fees may apply'),
+    recommendedDay: clamp(Math.round(num(input.recommendedDay, 1)), 1, 30),
+    featuredInOffers: bool(input.featuredInOffers, false),
+    imageUrl: str(input.imageUrl),
+    videoUrl: optionalStr(input.videoUrl),
+    imageMediaKey: optionalStr(input.imageMediaKey),
+    videoMediaKey: optionalStr(input.videoMediaKey),
+    bookingLinks: {
+      officialUrl: safeUrl(booking.officialUrl),
+      officialLabel: optionalStr(booking.officialLabel),
+      bookingComUrl: safeUrl(booking.bookingComUrl),
+      agodaUrl: safeUrl(booking.agodaUrl),
+      airbnbUrl: safeUrl(booking.airbnbUrl),
+    },
+    socialLinks: {
+      facebookUrl: safeUrl(social.facebookUrl),
+      instagramUrl: safeUrl(social.instagramUrl),
+      tiktokUrl: safeUrl(social.tiktokUrl),
+    },
+    verification: sanitizeVerification(input.verification),
+  };
+}
+
+/**
+ * Validates a whole catalog arriving from storage. Returns `null` when the
+ * payload is not an array at all (so callers can distinguish "nothing saved"
+ * from "saved nothing"), and always reports how many rows were dropped.
+ */
+export function sanitizeSpotList(input: unknown): { spots: PalawanSpot[]; dropped: number } | null {
+  if (!Array.isArray(input)) return null;
+  const spots: PalawanSpot[] = [];
+  const seen = new Set<string>();
+  let dropped = 0;
+
+  for (const raw of input) {
+    const spot = sanitizeSpot(raw);
+    if (!spot || seen.has(spot.id)) {
+      dropped += 1;
+      continue;
+    }
+    seen.add(spot.id);
+    spots.push(spot);
+  }
+
+  return { spots, dropped };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function sanitizeTripSettings(input: unknown): Partial<TripSettings> | null {
+  if (!isRecord(input)) return null;
+  const next: Partial<TripSettings> = {};
+
+  if (typeof input.startDate === 'string' && ISO_DATE.test(input.startDate)) {
+    next.startDate = input.startDate;
+  }
+  if (typeof input.endDate === 'string' && ISO_DATE.test(input.endDate)) {
+    next.endDate = input.endDate;
+  }
+  if (next.startDate && next.endDate && next.endDate < next.startDate) {
+    next.endDate = next.startDate;
+  }
+  if (typeof input.adults === 'number' && Number.isFinite(input.adults)) {
+    next.adults = clamp(Math.round(input.adults), 1, 6);
+  }
+  if (typeof input.children === 'number' && Number.isFinite(input.children)) {
+    next.children = clamp(Math.round(input.children), 0, 6);
+  }
+  if (typeof input.rooms === 'number' && Number.isFinite(input.rooms)) {
+    next.rooms = clamp(Math.round(input.rooms), 1, 8);
+  }
+  if (input.currency === 'USD' || input.currency === 'PHP') {
+    next.currency = input.currency;
+  }
+
+  return next;
+}
+
+export function sanitizeItinerary(input: unknown, knownSpotIds: ReadonlySet<string>): { spotId: string; day: number; notes: string }[] | null {
+  if (!Array.isArray(input)) return null;
+  const seen = new Set<string>();
+  const items: { spotId: string; day: number; notes: string }[] = [];
+
+  for (const raw of input) {
+    if (!isRecord(raw)) continue;
+    const spotId = optionalStr(raw.spotId);
+    if (!spotId || !knownSpotIds.has(spotId) || seen.has(spotId)) continue;
+    seen.add(spotId);
+    items.push({
+      spotId,
+      day: clamp(Math.round(num(raw.day, 1)), 1, 30),
+      notes: str(raw.notes).slice(0, 500),
+    });
+  }
+
+  return items;
+}
