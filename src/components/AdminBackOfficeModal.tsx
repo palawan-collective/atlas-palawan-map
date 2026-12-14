@@ -1,0 +1,1008 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  Film,
+  Image as ImageIcon,
+  MapPin,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { PALAWAN_HUBS } from '../data/palawanData';
+import { HubId, PalawanSpot, SpotCategory, VerificationProvenance } from '../types/palawan';
+import { readFileAsDataUrl } from '../utils/spotStorage';
+import { PalawanImage } from './PalawanImage';
+
+interface AdminBackOfficeModalProps {
+  open: boolean;
+  spots: PalawanSpot[];
+  initialEditSpotId: string | null;
+  onClose: () => void;
+  onSaveSpot: (spot: PalawanSpot) => void;
+  onDeleteSpot: (spotId: string) => void;
+  onResetDefaults: () => void;
+}
+
+const HUB_DEFAULT_COORDS: Record<Exclude<HubId, 'all'>, { name: string; lat: number; lng: number }> = {
+  'puerto-princesa': { name: 'Puerto Princesa', lat: 9.97, lng: 118.78 },
+  'port-barton': { name: 'Port Barton', lat: 10.495, lng: 119.225 },
+  'el-nido': { name: 'El Nido', lat: 11.195, lng: 119.365 },
+  coron: { name: 'Coron', lat: 11.94, lng: 120.18 },
+};
+
+const CATEGORY_DEFAULTS: Record<SpotCategory, string> = {
+  beach: 'Top-Rated Beach',
+  lagoon: 'Hidden Lagoon',
+  resort: 'Island Resort',
+  'eco-lodge': 'Eco-Lodge',
+};
+
+function createBlankSpot(): PalawanSpot {
+  return {
+    id: `custom-spot-${Date.now()}`,
+    hub: 'el-nido',
+    hubName: 'El Nido',
+    name: '',
+    locationLabel: 'Bacuit Bay, El Nido',
+    category: 'lagoon',
+    categoryLabel: 'Hidden Lagoon',
+    lat: 11.195,
+    lng: 119.365,
+    rating: 4.8,
+    reviewCount: 120,
+    description: '',
+    highlights: ['Verified location', 'Open-source GPS pin'],
+    bestTime: '08:00 AM – 04:00 PM',
+    avgTemp: '29°C · Clear',
+    duration: 'Half-day',
+    accessMode: 'Boat / Road',
+    feeNote: 'Free / Municipal Pass',
+    recommendedDay: 3,
+    featuredInOffers: false,
+    imageUrl: '',
+    videoUrl: '',
+    bookingLinks: {
+      officialUrl: '',
+      officialLabel: 'Official Site',
+      bookingComUrl: '',
+      agodaUrl: '',
+      airbnbUrl: '',
+    },
+    socialLinks: {
+      facebookUrl: '',
+      instagramUrl: '',
+      tiktokUrl: '',
+    },
+    verification: {
+      authority: 'Palawan Back Office Curated Entry',
+      registryKind: 'Municipal Tourism LGU',
+      coordinateSource: 'Admin GPS Pin',
+      bookingVerified: true,
+      lastChecked: '2026-12',
+      fieldNote: 'Added via Back Office Admin editor.',
+    },
+  };
+}
+
+export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
+  open,
+  spots,
+  initialEditSpotId,
+  onClose,
+  onSaveSpot,
+  onDeleteSpot,
+  onResetDefaults,
+}) => {
+  const [search, setSearch] = useState('');
+  const [hubFilter, setHubFilter] = useState<HubId>('all');
+  const [draft, setDraft] = useState<PalawanSpot | null>(null);
+  const [highlightsText, setHighlightsText] = useState('');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
+
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    if (initialEditSpotId) {
+      const target = spots.find((s) => s.id === initialEditSpotId);
+      if (target) {
+        setDraft(structuredClone(target));
+        setHighlightsText(target.highlights.join(', '));
+        return;
+      }
+    }
+    setDraft(null);
+  }, [open, initialEditSpotId, spots]);
+
+  const filteredSpots = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return spots.filter((s) => {
+      const matchHub = hubFilter === 'all' || s.hub === hubFilter;
+      const matchSearch =
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.hubName.toLowerCase().includes(q) ||
+        s.categoryLabel.toLowerCase().includes(q);
+      return matchHub && matchSearch;
+    });
+  }, [spots, hubFilter, search]);
+
+  if (!open) return null;
+
+  const showToast = (msg: string) => {
+    setStatusMessage(msg);
+    setTimeout(() => setStatusMessage(null), 2800);
+  };
+
+  const startEdit = (spot: PalawanSpot) => {
+    setDraft(structuredClone(spot));
+    setHighlightsText(spot.highlights.join(', '));
+    setConfirmDeleteId(null);
+  };
+
+  const startCreate = () => {
+    const blank = createBlankSpot();
+    setDraft(blank);
+    setHighlightsText(blank.highlights.join(', '));
+    setConfirmDeleteId(null);
+  };
+
+  const handleImageFile = async (file?: File) => {
+    if (!file || !draft) return;
+    setMediaBusy(true);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setDraft({ ...draft, imageUrl: dataUrl });
+      showToast(`Loaded image "${file.name}" from device.`);
+    } catch {
+      showToast('Could not read selected image file.');
+    } finally {
+      setMediaBusy(false);
+    }
+  };
+
+  const handleVideoFile = async (file?: File) => {
+    if (!file || !draft) return;
+    setMediaBusy(true);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setDraft({ ...draft, videoUrl: dataUrl });
+      showToast(`Loaded video "${file.name}" from device.`);
+    } catch {
+      showToast('Could not read selected video file.');
+    } finally {
+      setMediaBusy(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft) return;
+    if (!draft.name.trim()) {
+      showToast('Please enter a location name before saving.');
+      return;
+    }
+
+    const parsedHighlights = highlightsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const cleaned: PalawanSpot = {
+      ...draft,
+      name: draft.name.trim(),
+      locationLabel: draft.locationLabel.trim() || draft.hubName,
+      description: draft.description.trim() || 'Curated Palawan island stop.',
+      highlights: parsedHighlights.length > 0 ? parsedHighlights : ['Curated Palawan stop'],
+      lat: Number.isFinite(draft.lat) ? draft.lat : 11.195,
+      lng: Number.isFinite(draft.lng) ? draft.lng : 119.365,
+      rating: Number.isFinite(draft.rating) ? Math.min(5, Math.max(1, draft.rating)) : 4.8,
+      videoUrl: draft.videoUrl?.trim() || undefined,
+    };
+
+    onSaveSpot(cleaned);
+    showToast(`Saved "${cleaned.name}" to catalog.`);
+    setDraft(null);
+  };
+
+  return (
+    <div
+      className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 lg:p-6 bg-[#040B16]/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Back Office Location & Media Manager"
+    >
+      <div className="w-full max-w-6xl h-[94vh] sm:h-[88vh] bg-[#071426] text-slate-50 rounded-t-[28px] sm:rounded-[28px] overflow-hidden flex flex-col shadow-2xl border border-white/15 min-w-0">
+        {/* Top Back-Office Header */}
+        <header className="bg-[#0A192F] px-5 sm:px-6 py-4 border-b border-white/12 flex items-center justify-between gap-4 shrink-0">
+          <div>
+            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#2DD4BF] font-semibold">
+              Back Office · No Login Mode
+            </div>
+            <h2 className="font-display text-lg sm:text-xl font-extrabold text-white">
+              Location, Media &amp; Stay Manager
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onResetDefaults();
+                setDraft(null);
+                showToast('Restored default mock Palawan catalog.');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#132B4D] hover:bg-[#193863] border border-white/12 text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Reset Mock Data</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={startCreate}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Location</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Back Office"
+              className="w-9 h-9 rounded-full bg-[#132B4D] hover:bg-[#193863] border border-white/12 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {statusMessage && (
+          <div className="bg-[#0D9488] text-white px-6 py-2 text-xs font-semibold flex items-center gap-2 shrink-0">
+            <Check className="w-4 h-4" />
+            <span>{statusMessage}</span>
+          </div>
+        )}
+
+        {/* Split Content: Left Catalog List + Right Editor Form */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+          {/* Catalog List Pane (hidden on mobile when editing a spot) */}
+          <aside
+            className={`lg:col-span-5 bg-[#0D1F38] border-r border-white/12 flex flex-col min-h-0 ${
+              draft ? 'hidden lg:flex' : 'flex'
+            }`}
+          >
+            <div className="p-4 border-b border-white/10 space-y-3 shrink-0">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search spots, hubs, or stays..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-medium text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2DD4BF]/35"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setHubFilter('all')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                    hubFilter === 'all'
+                      ? 'bg-[#0D9488] text-white'
+                      : 'bg-[#132B4D] text-slate-300 border border-white/10 hover:text-white'
+                  }`}
+                >
+                  All ({spots.length})
+                </button>
+                {PALAWAN_HUBS.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => setHubFilter(h.id)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                      hubFilter === h.id
+                        ? 'bg-[#0D9488] text-white'
+                        : 'bg-[#132B4D] text-slate-300 border border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {h.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+              {filteredSpots.map((spot) => {
+                const isSelected = draft?.id === spot.id;
+                const isConfirmingDelete = confirmDeleteId === spot.id;
+
+                return (
+                  <div
+                    key={spot.id}
+                    className={`rounded-2xl p-3 border transition-colors ${
+                      isSelected
+                        ? 'border-[#2DD4BF] bg-[#132B4D]'
+                        : 'border-white/10 bg-[#0A192F]/80 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-16 h-14 rounded-xl overflow-hidden shrink-0 bg-[#132B4D] relative">
+                        <PalawanImage
+                          src={spot.imageUrl}
+                          alt={spot.name}
+                          theme={spot.category}
+                          className="w-full h-full"
+                        />
+                        {spot.videoUrl && (
+                          <span
+                            title="Includes video"
+                            className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-[#061224]/85 text-[#2DD4BF] flex items-center justify-center"
+                          >
+                            <Film className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-semibold text-slate-300 truncate">
+                          {spot.hubName} · {spot.categoryLabel}
+                        </div>
+                        <div className="font-display text-xs font-bold text-white truncate mt-0.5">
+                          {spot.name}
+                        </div>
+                        <div className="font-mono-tech text-[10px] text-slate-400 tabular-nums mt-0.5">
+                          {spot.lat.toFixed(4)}°N, {spot.lng.toFixed(4)}°E
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(spot)}
+                          aria-label={`Edit ${spot.name}`}
+                          className="p-2 rounded-xl bg-[#132B4D] hover:bg-[#193863] border border-white/10 text-slate-200 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {isConfirmingDelete ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteSpot(spot.id);
+                              if (draft?.id === spot.id) setDraft(null);
+                              setConfirmDeleteId(null);
+                              showToast(`Deleted "${spot.name}".`);
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(spot.id)}
+                            aria-label={`Delete ${spot.name}`}
+                            className="p-2 rounded-xl bg-[#132B4D] hover:bg-rose-500/20 border border-white/10 text-slate-300 hover:text-rose-300 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* Right Editor Form Pane */}
+          <section
+            className={`lg:col-span-7 overflow-y-auto overflow-x-hidden p-5 sm:p-6 min-w-0 ${
+              draft ? 'block' : 'hidden lg:flex lg:items-center lg:justify-center'
+            }`}
+          >
+            {!draft ? (
+              <div className="max-w-sm text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#0D1F38] border border-white/12 mx-auto flex items-center justify-center text-[#2DD4BF] shadow-xs">
+                  <MapPin className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-base font-bold text-white">
+                  Select a location to edit or add a new stop
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Edit coordinates, descriptions, booking links, and upload replacement images or
+                  videos directly from your device. Changes save automatically in your browser.
+                </p>
+                <button
+                  type="button"
+                  onClick={startCreate}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Create New Location</span>
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-5 max-w-2xl mx-auto">
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setDraft(null)}
+                    className="lg:hidden inline-flex items-center gap-1 text-xs font-semibold text-slate-200 hover:text-white"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to List</span>
+                  </button>
+                  <h3 className="font-display text-base font-bold text-white">
+                    {spots.some((s) => s.id === draft.id) ? 'Edit Location' : 'New Location'}
+                  </h3>
+                  <button
+                    type="submit"
+                    disabled={mediaBusy}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{mediaBusy ? 'Reading Media...' : 'Save Changes'}</span>
+                  </button>
+                </div>
+
+                {/* Device Media Upload Section (Image & Video) */}
+                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-4">
+                  <div className="text-xs font-bold text-white">
+                    Media Gallery (Upload from Device or Paste URL)
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Photo Control */}
+                    <div className="space-y-2">
+                      <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#132B4D] border border-white/12">
+                        <PalawanImage
+                          src={draft.imageUrl}
+                          alt={draft.name || 'Preview'}
+                          theme={draft.category}
+                          className="w-full h-full"
+                        />
+                      </div>
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleImageFile(file);
+                        }}
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => imageInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Upload className="w-3 h-3" />
+                          <span>Upload Photo</span>
+                        </button>
+                        {draft.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setDraft({ ...draft, imageUrl: '' })}
+                            className="text-[11px] font-medium text-slate-300 hover:text-rose-300 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <input
+                          type="url"
+                          value={draft.imageUrl.startsWith('data:') ? '' : draft.imageUrl}
+                          onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
+                          placeholder={
+                            draft.imageUrl.startsWith('data:')
+                              ? 'Device image uploaded'
+                              : 'Or paste image URL...'
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#132B4D] border border-white/12 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Video Control */}
+                    <div className="space-y-2">
+                      <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#061224] border border-white/12 flex items-center justify-center">
+                        {draft.videoUrl ? (
+                          <video
+                            src={draft.videoUrl}
+                            controls
+                            muted
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="text-center text-slate-400 px-3">
+                            <Film className="w-6 h-6 mx-auto mb-1 opacity-75" />
+                            <div className="text-[11px]">Optional location clip</div>
+                          </div>
+                        )}
+                      </div>
+                      <input
+                        ref={videoInputRef}
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleVideoFile(file);
+                        }}
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => videoInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Upload className="w-3 h-3" />
+                          <span>Upload Video</span>
+                        </button>
+                        {draft.videoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setDraft({ ...draft, videoUrl: '' })}
+                            className="text-[11px] font-medium text-rose-300 hover:text-rose-200 cursor-pointer"
+                          >
+                            Remove Video
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Film className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <input
+                          type="url"
+                          value={
+                            draft.videoUrl && !draft.videoUrl.startsWith('data:')
+                              ? draft.videoUrl
+                              : ''
+                          }
+                          onChange={(e) => setDraft({ ...draft, videoUrl: e.target.value })}
+                          placeholder={
+                            draft.videoUrl?.startsWith('data:')
+                              ? 'Device video uploaded'
+                              : 'Or paste MP4/WebM URL...'
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#132B4D] border border-white/12 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Core Details */}
+                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Location Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={draft.name}
+                        onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                        placeholder="e.g., Big Lagoon, Miniloc Island"
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Island Hub
+                      </label>
+                      <select
+                        value={draft.hub}
+                        onChange={(e) => {
+                          const hub = e.target.value as Exclude<HubId, 'all'>;
+                          const info = HUB_DEFAULT_COORDS[hub];
+                          setDraft({
+                            ...draft,
+                            hub,
+                            hubName: info.name,
+                          });
+                        }}
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white [color-scheme:dark] focus:outline-none focus:border-[#2DD4BF]"
+                      >
+                        {PALAWAN_HUBS.map((h) => (
+                          <option key={h.id} value={h.id}>
+                            {h.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Category
+                      </label>
+                      <select
+                        value={draft.category}
+                        onChange={(e) => {
+                          const cat = e.target.value as SpotCategory;
+                          setDraft({
+                            ...draft,
+                            category: cat,
+                            categoryLabel: CATEGORY_DEFAULTS[cat],
+                          });
+                        }}
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white [color-scheme:dark] focus:outline-none focus:border-[#2DD4BF]"
+                      >
+                        <option value="lagoon">Hidden Lagoon</option>
+                        <option value="beach">Beach</option>
+                        <option value="resort">Resort</option>
+                        <option value="eco-lodge">Eco-Lodge</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Sub-location Label
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.locationLabel}
+                        onChange={(e) => setDraft({ ...draft, locationLabel: e.target.value })}
+                        placeholder="e.g., Bacuit Bay, El Nido"
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Description
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={draft.description}
+                      onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                      placeholder="Concise editorial summary of this beach, lagoon, or accommodation..."
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Highlights (comma separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={highlightsText}
+                      onChange={(e) => setHighlightsText(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white focus:outline-none focus:border-[#2DD4BF]"
+                    />
+                  </div>
+                </div>
+
+                {/* Coordinates, Fees & Timing */}
+                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Latitude (°N)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={draft.lat}
+                      onChange={(e) => setDraft({ ...draft, lat: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Longitude (°E)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={draft.lng}
+                      onChange={(e) => setDraft({ ...draft, lng: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Rating (1–5)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min={1}
+                      max={5}
+                      value={draft.rating}
+                      onChange={(e) => setDraft({ ...draft, rating: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Best Window
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.bestTime}
+                      onChange={(e) => setDraft({ ...draft, bestTime: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Fee / Rate Note
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.feeNote}
+                      onChange={(e) => setDraft({ ...draft, feeNote: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Nightly USD (Stays)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={draft.priceUsd ?? ''}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          priceUsd: e.target.value === '' ? undefined : Number(e.target.value),
+                        })
+                      }
+                      placeholder="Optional"
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white placeholder:text-slate-400 [color-scheme:dark]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Conditions / Temp
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.avgTemp ?? ''}
+                      onChange={(e) => setDraft({ ...draft, avgTemp: e.target.value })}
+                      placeholder="e.g., 28°C · Clear"
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Visit Duration
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.duration ?? ''}
+                      onChange={(e) => setDraft({ ...draft, duration: e.target.value })}
+                      placeholder="e.g., 2–3 hrs"
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Access Mode
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.accessMode ?? ''}
+                      onChange={(e) => setDraft({ ...draft, accessMode: e.target.value })}
+                      placeholder="e.g., Kayak / Boat"
+                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+
+                {/* Booking Links & Provenance */}
+                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-3">
+                  <div className="text-xs font-bold text-white">
+                    Booking Links &amp; Verification Provenance
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Official Website URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.bookingLinks.officialUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            bookingLinks: { ...draft.bookingLinks, officialUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://..."
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Booking.com URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.bookingLinks.bookingComUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            bookingLinks: { ...draft.bookingLinks, bookingComUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.booking.com/..."
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Agoda URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.bookingLinks.agodaUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            bookingLinks: { ...draft.bookingLinks, agodaUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.agoda.com/..."
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Airbnb URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.bookingLinks.airbnbUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            bookingLinks: { ...draft.bookingLinks, airbnbUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.airbnb.com/..."
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Facebook URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.socialLinks?.facebookUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            socialLinks: { ...draft.socialLinks, facebookUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.facebook.com/..."
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Instagram URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.socialLinks?.instagramUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            socialLinks: { ...draft.socialLinks, instagramUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.instagram.com/..."
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        TikTok URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.socialLinks?.tiktokUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            socialLinks: { ...draft.socialLinks, tiktokUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.tiktok.com/..."
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Verification Authority
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.verification.authority}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: { ...draft.verification, authority: e.target.value },
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Registry Type
+                      </label>
+                      <select
+                        value={draft.verification.registryKind}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: {
+                              ...draft.verification,
+                              registryKind: e.target.value as VerificationProvenance['registryKind'],
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white [color-scheme:dark]"
+                      >
+                        <option value="Municipal Tourism LGU">Municipal Tourism LGU</option>
+                        <option value="DOT-Accredited Stay">DOT-Accredited Stay</option>
+                        <option value="UNESCO / Protected Park">UNESCO / Protected Park</option>
+                        <option value="Ancestral Domain / CADT">Ancestral Domain / CADT</option>
+                      </select>
+                    </div>
+                    <div className="flex items-end pb-1.5">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(draft.featuredInOffers)}
+                          onChange={(e) =>
+                            setDraft({ ...draft, featuredInOffers: e.target.checked })
+                          }
+                          className="rounded border-white/25 accent-[#0D9488]"
+                        />
+                        <span>Feature in Top Field Plates</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

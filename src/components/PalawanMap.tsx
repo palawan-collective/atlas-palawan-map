@@ -1,0 +1,657 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AttributionControl,
+  LngLatBounds,
+  Map as MapLibreMap,
+  Marker,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+  type ErrorEvent,
+  type StyleSpecification,
+} from 'maplibre-gl';
+import { AnimatePresence, motion } from 'motion/react';
+import { ExternalLink, Layers, Maximize2, ShieldCheck, WifiOff } from 'lucide-react';
+import { PALAWAN_HUBS } from '../data/palawanData';
+import { HubId, MapLayerStyle, PalawanSpot, SpotCategory } from '../types/palawan';
+
+if (typeof window !== 'undefined') {
+  setWorkerUrl('/maplibre-gl-worker.mjs');
+}
+
+interface PalawanMapProps {
+  spots: PalawanSpot[];
+  selectedHub: HubId;
+  focusedSpotId: string | null;
+  itineraryIds: Set<string>;
+  onFocusSpot: (spotId: string) => void;
+  onToggleItinerary: (spot: PalawanSpot) => void;
+  onOpenDetail?: (spot: PalawanSpot) => void;
+  heightClassName?: string;
+}
+
+interface MarkerEntry {
+  marker: Marker;
+  el: HTMLButtonElement;
+  popup: Popup;
+  toggleBtn: HTMLButtonElement;
+  spot: PalawanSpot;
+}
+
+const CATEGORY_COLORS: Record<SpotCategory, string> = {
+  lagoon: '#0D9488',
+  beach: '#0284C7',
+  resort: '#EA580C',
+  'eco-lodge': '#D97706',
+};
+
+const LAYER_META: Record<MapLayerStyle, { label: string }> = {
+  street: { label: 'Street' },
+  satellite: { label: 'Satellite' },
+  dark: { label: 'Dark' },
+};
+
+const createSatelliteStyle = (): StyleSpecification => ({
+  version: 8,
+  sources: {
+    'esri-imagery': {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+    },
+    'esri-labels': {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    },
+  },
+  layers: [
+    {
+      id: 'ocean-backdrop',
+      type: 'background',
+      paint: {
+        'background-color': '#071426',
+      },
+    },
+    {
+      id: 'esri-imagery-layer',
+      type: 'raster',
+      source: 'esri-imagery',
+    },
+    {
+      id: 'esri-labels-layer',
+      type: 'raster',
+      source: 'esri-labels',
+      paint: {
+        'raster-opacity': 0.92,
+      },
+    },
+  ],
+});
+
+const createRasterFallbackStyle = (variant: 'street' | 'dark'): StyleSpecification => ({
+  version: 8,
+  sources: {
+    'carto-tiles': {
+      type: 'raster',
+      tiles:
+        variant === 'dark'
+          ? [
+              'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+              'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+              'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+            ]
+          : [
+              'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+              'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+              'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+            ],
+      tileSize: 256,
+      maxzoom: 20,
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    },
+  },
+  layers: [
+    {
+      id: 'backdrop',
+      type: 'background',
+      paint: {
+        'background-color': variant === 'dark' ? '#071426' : '#dbeafe',
+      },
+    },
+    {
+      id: 'carto-layer',
+      type: 'raster',
+      source: 'carto-tiles',
+    },
+  ],
+});
+
+const getStyleForLayer = (
+  layer: MapLayerStyle,
+  useRasterFallback = false
+): string | StyleSpecification => {
+  if (layer === 'satellite') return createSatelliteStyle();
+  if (useRasterFallback) return createRasterFallbackStyle(layer);
+  if (layer === 'street') return 'https://tiles.openfreemap.org/styles/liberty';
+  return 'https://tiles.openfreemap.org/styles/dark';
+};
+
+const renderPinButton = (
+  el: HTMLButtonElement,
+  category: SpotCategory,
+  active: boolean,
+  inTrip: boolean
+) => {
+  const color = CATEGORY_COLORS[category];
+  const size = active ? 36 : 28;
+  const ring = inTrip ? '#2DD4BF' : '#FFFFFF';
+  el.style.width = `${size}px`;
+  el.style.height = `${size}px`;
+  el.style.zIndex = active ? '30' : inTrip ? '20' : '10';
+  el.innerHTML = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32" style="display:block;filter:drop-shadow(0 4px 10px rgba(2,8,20,0.55));">
+      <circle cx="16" cy="16" r="${active ? 13 : 11}" fill="${color}" stroke="${ring}" stroke-width="${active ? 3 : 2.5}" />
+      ${
+        inTrip
+          ? '<path d="M11.5 16.5l3 3 6-6.5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+          : '<circle cx="16" cy="16" r="4" fill="#FFFFFF"/>'
+      }
+    </svg>
+  `;
+};
+
+const ensureArchipelagoSpineLayer = (map: MapLibreMap) => {
+  const sourceId = 'palawan-archipelago-spine';
+  const layerId = 'palawan-archipelago-spine-line';
+  if (map.getSource(sourceId)) return;
+
+  map.addSource(sourceId, {
+    type: 'geojson',
+    data: {
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'LineString',
+        coordinates: PALAWAN_HUBS.map((h) => [h.center[1], h.center[0]]),
+      },
+    },
+  });
+
+  map.addLayer({
+    id: layerId,
+    type: 'line',
+    source: sourceId,
+    paint: {
+      'line-color': '#2DD4BF',
+      'line-width': 2.5,
+      'line-opacity': 0.7,
+      'line-dasharray': [3, 3],
+    },
+  });
+};
+
+export const PalawanMap: React.FC<PalawanMapProps> = ({
+  spots,
+  selectedHub,
+  focusedSpotId,
+  itineraryIds,
+  onFocusSpot,
+  onToggleItinerary,
+  onOpenDetail,
+  heightClassName = 'h-[420px] lg:h-[calc(100vh-8rem)] lg:min-h-[540px]',
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const markerEntriesRef = useRef<Map<string, MarkerEntry>>(new Map());
+
+  const [tileError, setTileError] = useState(false);
+  const [layerStyle, setLayerStyle] = useState<MapLayerStyle>('street');
+
+  const prevHubRef = useRef<HubId>(selectedHub);
+  const prevLayerRef = useRef<MapLayerStyle>(layerStyle);
+  const layerStyleRef = useRef<MapLayerStyle>(layerStyle);
+  layerStyleRef.current = layerStyle;
+  const fallbackActiveRef = useRef(false);
+
+  const onToggleRef = useRef(onToggleItinerary);
+  onToggleRef.current = onToggleItinerary;
+
+  const onFocusRef = useRef(onFocusSpot);
+  onFocusRef.current = onFocusSpot;
+
+  const onOpenDetailRef = useRef(onOpenDetail);
+  onOpenDetailRef.current = onOpenDetail;
+
+  const safeFlyTo = (
+    map: MapLibreMap,
+    lngLat: [number, number],
+    zoom: number,
+    duration = 700
+  ) => {
+    const [lng, lat] = lngLat;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(zoom)) return;
+
+    const el = containerRef.current;
+    if (!el || el.clientWidth <= 0 || el.clientHeight <= 0) {
+      map.jumpTo({ center: [lng, lat], zoom });
+      return;
+    }
+
+    const current = map.getCenter();
+    if (
+      Math.abs(current.lat - lat) < 0.0001 &&
+      Math.abs(current.lng - lng) < 0.0001 &&
+      Math.abs(map.getZoom() - zoom) < 0.05
+    ) {
+      return;
+    }
+
+    try {
+      map.stop();
+      map.flyTo({ center: [lng, lat], zoom, duration, essential: true });
+    } catch {
+      map.jumpTo({ center: [lng, lat], zoom });
+    }
+  };
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = new MapLibreMap({
+      container: containerRef.current,
+      style: getStyleForLayer('street', false),
+      center: [119.45, 10.92],
+      zoom: 6.4,
+      pitch: 12,
+      attributionControl: false,
+    });
+
+    map.scrollZoom.disable();
+    map.addControl(
+      new NavigationControl({ showCompass: true, visualizePitch: true }),
+      'top-right'
+    );
+    map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+
+    map.on('style.load', () => {
+      setTileError(false);
+      ensureArchipelagoSpineLayer(map);
+    });
+
+    map.on('error', (event: ErrorEvent) => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setTileError(true);
+        return;
+      }
+
+      const msg = event?.error?.message || '';
+      const activeMode = layerStyleRef.current;
+      const isVectorOrWorkerFailure =
+        msg.includes('Worker failed to load') ||
+        msg.includes('Failed to fetch') ||
+        msg.includes('NetworkError') ||
+        msg.includes('openfreemap');
+
+      if (
+        isVectorOrWorkerFailure &&
+        (activeMode === 'street' || activeMode === 'dark') &&
+        !fallbackActiveRef.current
+      ) {
+        fallbackActiveRef.current = true;
+        map.setStyle(getStyleForLayer(activeMode, true), { diff: false });
+        return;
+      }
+
+      if (isVectorOrWorkerFailure) {
+        setTileError(true);
+      }
+    });
+
+    mapRef.current = map;
+
+    const resizeObserver = new ResizeObserver(() => {
+      map.resize();
+    });
+    resizeObserver.observe(containerRef.current);
+
+    return () => {
+      resizeObserver.disconnect();
+      markerEntriesRef.current.forEach(({ marker, popup }) => {
+        popup.remove();
+        marker.remove();
+      });
+      markerEntriesRef.current.clear();
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || prevLayerRef.current === layerStyle) return;
+    prevLayerRef.current = layerStyle;
+    setTileError(false);
+    map.setStyle(getStyleForLayer(layerStyle, fallbackActiveRef.current), { diff: false });
+  }, [layerStyle]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    markerEntriesRef.current.forEach(({ marker, popup }) => {
+      popup.remove();
+      marker.remove();
+    });
+    markerEntriesRef.current.clear();
+
+    spots.forEach((spot) => {
+      if (!Number.isFinite(spot.lat) || !Number.isFinite(spot.lng)) return;
+
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'cursor-pointer border-0 bg-transparent p-0 focus:outline-none';
+      el.setAttribute('aria-label', `${spot.name} (${spot.hubName})`);
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'p-3.5 font-sans text-slate-50';
+
+      const meta = document.createElement('div');
+      meta.className = 'text-[11px] font-semibold text-slate-300 pr-5';
+      meta.textContent = `${spot.hubName} · ${spot.categoryLabel}`;
+      wrapper.appendChild(meta);
+
+      const title = document.createElement('h4');
+      title.className = 'text-sm font-bold text-white mt-0.5 leading-snug';
+      title.textContent = spot.name;
+      wrapper.appendChild(title);
+
+      const verified = document.createElement('div');
+      verified.className = 'text-[11px] font-medium text-emerald-300 mt-1';
+      verified.textContent = `✓ ${spot.verification.authority}`;
+      wrapper.appendChild(verified);
+
+      const coords = document.createElement('div');
+      coords.className = 'text-[11px] font-mono text-slate-300 mt-1';
+      coords.textContent = `${spot.lat.toFixed(4)}° N, ${spot.lng.toFixed(4)}° E · ${spot.rating.toFixed(1)} ★`;
+      wrapper.appendChild(coords);
+
+      const actions = document.createElement('div');
+      actions.className = 'mt-3 flex flex-wrap items-center gap-1.5';
+
+      if (onOpenDetailRef.current) {
+        const detailBtn = document.createElement('button');
+        detailBtn.type = 'button';
+        detailBtn.className =
+          'px-2.5 py-1 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer';
+        detailBtn.textContent = 'Open Card';
+        detailBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onOpenDetailRef.current?.(spot);
+        });
+        actions.appendChild(detailBtn);
+      }
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onToggleRef.current(spot);
+      });
+      actions.appendChild(toggleBtn);
+
+      if (spot.bookingLinks.officialUrl) {
+        const officialLink = document.createElement('a');
+        officialLink.href = spot.bookingLinks.officialUrl;
+        officialLink.target = '_blank';
+        officialLink.rel = 'noopener noreferrer';
+        officialLink.className =
+          'px-2.5 py-1 rounded-full bg-[#132B4D] hover:bg-[#193863] text-slate-100 border border-white/12 text-[11px] font-semibold no-underline';
+        officialLink.textContent = spot.bookingLinks.officialLabel || 'Official Site';
+        actions.appendChild(officialLink);
+      }
+
+      if (spot.bookingLinks.bookingComUrl) {
+        const bookingLink = document.createElement('a');
+        bookingLink.href = spot.bookingLinks.bookingComUrl;
+        bookingLink.target = '_blank';
+        bookingLink.rel = 'noopener noreferrer';
+        bookingLink.className =
+          'px-2.5 py-1 rounded-full bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/25 text-[11px] font-semibold no-underline';
+        bookingLink.textContent = 'Booking.com';
+        actions.appendChild(bookingLink);
+      }
+
+      wrapper.appendChild(actions);
+
+      const popup = new Popup({
+        className: 'palawan-popup',
+        closeButton: true,
+        closeOnClick: true,
+        maxWidth: '280px',
+        offset: 18,
+      }).setDOMContent(wrapper);
+
+      const marker = new Marker({ element: el, anchor: 'center' })
+        .setLngLat([spot.lng, spot.lat])
+        .setPopup(popup)
+        .addTo(map);
+
+      el.addEventListener('click', () => {
+        onFocusRef.current(spot.id);
+      });
+
+      markerEntriesRef.current.set(spot.id, {
+        marker,
+        el,
+        popup,
+        toggleBtn,
+        spot,
+      });
+    });
+  }, [spots]);
+
+  useEffect(() => {
+    markerEntriesRef.current.forEach(({ el, toggleBtn, spot }) => {
+      const active = spot.id === focusedSpotId;
+      const inTrip = itineraryIds.has(spot.id);
+      renderPinButton(el, spot.category, active, inTrip);
+      toggleBtn.className = inTrip
+        ? 'px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded-full bg-[#132B4D] hover:bg-[#193863] text-white border border-white/15 text-[11px] font-semibold cursor-pointer';
+      toggleBtn.textContent = inTrip ? '✓ Saved' : '+ Save Trip';
+    });
+  }, [spots, focusedSpotId, itineraryIds]);
+
+  useEffect(() => {
+    if (prevHubRef.current === selectedHub) return;
+    prevHubRef.current = selectedHub;
+
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (selectedHub === 'all') {
+      safeFlyTo(map, [119.45, 10.92], 6.4, 700);
+      return;
+    }
+
+    const hub = PALAWAN_HUBS.find((h) => h.id === selectedHub);
+    if (hub) {
+      safeFlyTo(map, [hub.center[1], hub.center[0]], Math.max(8.5, hub.zoom - 0.8), 750);
+    }
+  }, [selectedHub]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !focusedSpotId) return;
+
+    const entry = markerEntriesRef.current.get(focusedSpotId);
+    if (!entry) return;
+
+    safeFlyTo(map, [entry.spot.lng, entry.spot.lat], 12.6, 700);
+    const timer = setTimeout(() => {
+      markerEntriesRef.current.forEach((other, id) => {
+        if (id !== focusedSpotId && other.popup.isOpen()) {
+          other.popup.remove();
+        }
+      });
+      if (!entry.popup.isOpen() && mapRef.current) {
+        entry.marker.togglePopup();
+      }
+    }, 240);
+
+    return () => clearTimeout(timer);
+  }, [focusedSpotId, spots]);
+
+  const handleFitAll = () => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const validSpots = spots.filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+    if (validSpots.length === 0) {
+      safeFlyTo(map, [119.45, 10.92], 6.4, 500);
+      return;
+    }
+    if (validSpots.length === 1) {
+      safeFlyTo(map, [validSpots[0].lng, validSpots[0].lat], 12.6, 600);
+      return;
+    }
+
+    const bounds = new LngLatBounds();
+    validSpots.forEach((s) => bounds.extend([s.lng, s.lat]));
+
+    const el = containerRef.current;
+    if (!el || el.clientWidth <= 0 || el.clientHeight <= 0) {
+      map.fitBounds(bounds, { padding: 48, duration: 0 });
+      return;
+    }
+
+    try {
+      map.stop();
+      map.fitBounds(bounds, { padding: 60, maxZoom: 12.6, duration: 700 });
+    } catch {
+      map.fitBounds(bounds, { padding: 48, duration: 0 });
+    }
+  };
+
+  const focusedSpot = spots.find((s) => s.id === focusedSpotId) || null;
+
+  return (
+    <div
+      className={`relative w-full ${heightClassName} rounded-[30px] overflow-hidden border border-white/15 bg-[#071426] spatial-hero-depth`}
+    >
+      <div ref={containerRef} className="w-full h-full z-10" />
+
+      {/* Top-left Multi-Layer Frosted Glass Legend + Street / Satellite / Dark Switcher */}
+      <div className="absolute top-3.5 left-3.5 z-20 flex flex-col gap-2 max-w-[calc(100%-4.5rem)]">
+        <div className="spatial-glass rounded-2xl px-3 py-1.5 border border-white/18 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-100">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]" />
+            Lagoons
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7]" />
+            Beaches
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#EA580C]" />
+            Verified Stays
+          </span>
+        </div>
+
+        <div className="spatial-glass rounded-full p-1 border border-white/18 inline-flex flex-wrap items-center gap-1 self-start">
+          <Layers className="w-3.5 h-3.5 text-[#2DD4BF] ml-2 mr-0.5 shrink-0" />
+          {(Object.keys(LAYER_META) as MapLayerStyle[]).map((styleKey) => (
+            <motion.button
+              key={styleKey}
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setLayerStyle(styleKey)}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                layerStyle === styleKey
+                  ? 'bg-[#0D9488] text-white shadow-xs'
+                  : 'text-slate-200 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              {LAYER_META[styleKey].label}
+            </motion.button>
+          ))}
+        </div>
+      </div>
+
+      {/* Bottom-right Frosted Glass Fit Pins Trigger */}
+      <motion.button
+        type="button"
+        whileHover={{ y: -1 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={handleFitAll}
+        className="absolute bottom-9 right-3.5 z-20 spatial-glass inline-flex items-center gap-1.5 text-white px-3.5 py-2 rounded-full text-xs font-semibold border border-white/18 transition-colors cursor-pointer whitespace-nowrap"
+      >
+        <Maximize2 className="w-3.5 h-3.5 text-[#2DD4BF]" />
+        <span>Fit Pins</span>
+      </motion.button>
+
+      {/* Bottom-left Animated Glassmorphic Focused Inspector */}
+      <AnimatePresence>
+        {focusedSpot && (
+          <motion.div
+            key={focusedSpot.id}
+            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute bottom-4 left-3.5 right-28 sm:right-auto z-20 max-w-[295px] spatial-glass rounded-2xl p-3.5 border border-white/18"
+          >
+            <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tech text-slate-300">
+              <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+                <ShieldCheck className="w-3 h-3" />
+                <span>{focusedSpot.verification.registryKind}</span>
+              </span>
+              <span>
+                {focusedSpot.lat.toFixed(3)}°N, {focusedSpot.lng.toFixed(3)}°E
+              </span>
+            </div>
+            <div className="font-display text-xs font-bold text-white mt-1 truncate">
+              {focusedSpot.name}
+            </div>
+            <div className="mt-2.5 flex items-center gap-3">
+              {onOpenDetail && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDetail(focusedSpot)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0D9488] text-white text-[11px] font-semibold hover:bg-[#0F766E] cursor-pointer"
+                >
+                  <Maximize2 className="w-2.5 h-2.5" />
+                  <span>Open Card</span>
+                </button>
+              )}
+              <a
+                href={`https://www.openstreetmap.org/?mlat=${focusedSpot.lat}&mlon=${focusedSpot.lng}#map=15/${focusedSpot.lat}/${focusedSpot.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-300 hover:underline"
+              >
+                <span>Inspect OSM</span>
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {tileError && (
+        <div className="absolute bottom-16 left-3.5 z-20 spatial-glass-dark text-white px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1.5 border border-white/15">
+          <WifiOff className="w-3.5 h-3.5 text-amber-300" />
+          <span>Map tiles offline — GPS pins and coordinates remain active</span>
+        </div>
+      )}
+    </div>
+  );
+};
