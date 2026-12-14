@@ -1,23 +1,31 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Code2, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
-import { PalawanSpot } from '../types/palawan';
+import { Currency, PalawanSpot } from '../types/palawan';
 import {
   buildGeoJsonFeatureCollection,
   buildSchemaOrgGraph,
   downloadGeoJson,
 } from '../utils/offlineExports';
-import { SpotActionLinks } from './SpotActionLinks';
+import { SpotCard } from './SpotCard';
+import { ICON_STROKE, SECTION_LABEL } from './ui/glass';
 
 interface AgentRegistryPanelProps {
   spots: PalawanSpot[];
   onFocusSpot: (spotId: string) => void;
+  currency: Currency;
 }
 
 type InspectorTab = 'registry' | 'geojson' | 'jsonld';
 
-export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, onFocusSpot }) => {
+export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
+  spots,
+  onFocusSpot,
+  currency,
+}) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('registry');
+  // Registry cards page in four at a time so the section never becomes a wall.
+  const [registryVisible, setRegistryVisible] = useState(4);
   const [copied, setCopied] = useState(false);
 
   const geoJsonString = useMemo(
@@ -60,38 +68,39 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
   };
 
   return (
-    <section id="agent-specs" className="no-print py-10 sm:py-14">
+    <section id="agent-specs" className="no-print py-8 sm:py-11">
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-[#0D1F38] text-white rounded-[28px] sm:rounded-[32px] p-5 sm:p-10 border border-white/12 spatial-hero-depth overflow-hidden">
+        <div className="rounded-2xl border border-white/12 bg-[#080E1C]/85 p-5 text-[#F8FAFC] backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-8">
           {/* Header Row */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-white/10 min-w-0">
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-2 text-xs font-mono-tech text-emerald-400">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
+              <div className={`${SECTION_LABEL} inline-flex items-center gap-1.5`}>
+                <ShieldCheck size={14} strokeWidth={ICON_STROKE} className="shrink-0 text-[#7DD3FC]" />
                 <span>Human &amp; Agent Interoperability Layer</span>
               </div>
               <h2 className="mt-2 font-display text-2xl sm:text-[34px] font-extrabold tracking-tight leading-[1.1] [text-wrap:balance]">
-                First-class verification &amp;{' '}
+                Transparent provenance &amp;{' '}
                 <span className="font-editorial italic font-medium text-amber-300">
                   machine-readable
                 </span>{' '}
                 provenance.
               </h2>
               <p className="mt-2.5 text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Every business and natural landmark in this atlas is anchored to municipal tourism
-                registries, ancestral domain boards, OpenStreetMap coordinates, and verified
-                official domains—exposed live as Schema.org JSON-LD and RFC 7946 GeoJSON.
+                Every place in this atlas carries a provenance record: the authority it was
+                checked against, where its coordinates came from, and when it was last reviewed.
+                The full catalog is exposed as Schema.org JSON-LD and RFC 7946 GeoJSON. Ratings
+                are only published as structured data when their source is recorded.
               </p>
             </div>
 
             {/* Clean Segmented Tabs */}
-            <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 bg-[#132B4D] p-1.5 rounded-2xl sm:rounded-full border border-white/10 w-full sm:w-auto shrink-0">
+            <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 bg-white/[0.04] p-1.5 rounded-xl border border-white/10 w-full sm:w-auto shrink-0">
               <button
                 type="button"
                 onClick={() => setActiveTab('registry')}
-                className={`px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center truncate ${
+                className={`px-2.5 sm:px-4 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center truncate ${
                   activeTab === 'registry'
-                    ? 'bg-[#0D9488] text-white'
+                    ? 'bg-white/20 text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -100,9 +109,9 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
               <button
                 type="button"
                 onClick={() => setActiveTab('geojson')}
-                className={`px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center truncate ${
+                className={`px-2.5 sm:px-4 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center truncate ${
                   activeTab === 'geojson'
-                    ? 'bg-[#0D9488] text-white'
+                    ? 'bg-white/20 text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -111,9 +120,9 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
               <button
                 type="button"
                 onClick={() => setActiveTab('jsonld')}
-                className={`px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center truncate ${
+                className={`px-2.5 sm:px-4 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center truncate ${
                   activeTab === 'jsonld'
-                    ? 'bg-[#0D9488] text-white'
+                    ? 'bg-white/20 text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -134,14 +143,14 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                   {PALAWAN_HUBS.map((hub) => (
                     <div
                       key={hub.id}
-                      className="rounded-2xl bg-[#132B4D]/80 border border-white/10 p-4 flex items-start justify-between gap-3 min-w-0"
+                      className="flex min-w-0 items-start justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.035] p-3.5"
                     >
                       <div className="min-w-0">
-                        <div className="font-display text-sm font-bold text-white truncate">
+                        <div className="truncate font-display text-[13px] font-bold text-[#F8FAFC]">
                           {hub.name}
                         </div>
-                        <div className="text-xs text-slate-300 mt-0.5 truncate">{hub.subtitle}</div>
-                        <div className="font-mono-tech text-[11px] text-slate-300 mt-2 tabular-nums">
+                        <div className="mt-0.5 truncate text-[11.5px] text-[#94A3B8]">{hub.subtitle}</div>
+                        <div className="mt-2 font-mono-tech text-[11px] tabular-nums text-[#64748B]">
                           Center: {hub.center[0].toFixed(3)}°N, {hub.center[1].toFixed(3)}°E ·{' '}
                           {hub.bestMonths}
                         </div>
@@ -150,7 +159,7 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                         href={hub.officialTourismUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors shrink-0"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12]"
                       >
                         <span>Registry</span>
                         <ExternalLink className="w-3 h-3" />
@@ -177,57 +186,46 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                 </div>
 
                 {stayBusinesses.length === 0 ? (
-                  <div className="rounded-2xl bg-[#132B4D]/80 border border-white/10 p-6 text-xs text-slate-300">
+                  <div className="rounded-xl border border-white/10 bg-white/[0.035] p-6 text-xs text-[#94A3B8]">
                     No accommodations in the current filter—switch category to Resorts, Eco-Lodges,
                     or All Types to inspect verified hospitality records.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {stayBusinesses.map((stay) => (
-                      <div
-                        key={stay.id}
-                        className="rounded-2xl bg-[#132B4D]/75 border border-white/10 p-4 flex flex-col justify-between gap-3"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                            <span>{stay.hubName}</span>
-                            <span className="text-emerald-400 font-medium">
-                              {stay.verification.registryKind}
-                            </span>
-                          </div>
-                          <div className="font-display text-sm font-bold text-white mt-1">
-                            {stay.name}
-                          </div>
-                          <div className="text-[11px] text-slate-300 mt-1">
-                            {stay.verification.authority}
-                          </div>
-                        </div>
+                  <div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {stayBusinesses.slice(0, registryVisible).map((stay) => (
+                        <SpotCard
+                          key={stay.id}
+                          spot={stay}
+                          currency={currency}
+                          inTrip={false}
+                          onToggleItinerary={() => {}}
+                          onOpenDetail={() => {
+                            onFocusSpot(stay.id);
+                            document
+                              .getElementById('palawan-map-container')
+                              ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }}
+                          onFocusSpot={onFocusSpot}
+                          variant="registry"
+                        />
+                      ))}
+                    </div>
 
-                        <div className="pt-2.5 border-t border-white/10 space-y-2.5 text-[11px]">
-                          <SpotActionLinks
-                            bookingLinks={stay.bookingLinks}
-                            socialLinks={stay.socialLinks}
-                            variant="dark"
-                          />
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onFocusSpot(stay.id);
-                                const el = document.getElementById('palawan-map-container');
-                                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                              }}
-                              className="font-semibold text-emerald-300 hover:underline cursor-pointer"
-                            >
-                              Locate Pin on Map
-                            </button>
-                            <span className="text-slate-400 tabular-nums">
-                              {stay.priceUsd ? `From $${stay.priceUsd}/nt` : stay.feeNote}
-                            </span>
-                          </div>
-                        </div>
+                    {stayBusinesses.length > registryVisible && (
+                      <div className="mt-3 flex flex-col items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setRegistryVisible((count) => count + 4)}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3.5 text-[11.5px] font-semibold text-[#F8FAFC] transition-colors hover:bg-white/[0.12]"
+                        >
+                          Show more stays
+                        </button>
+                        <span className="text-[10.5px] tabular-nums text-[#64748B]">
+                          {Math.min(registryVisible, stayBusinesses.length)} of {stayBusinesses.length}
+                        </span>
                       </div>
-                    ))}
+                    )}
                   </div>
                 )}
               </div>
@@ -248,9 +246,9 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? <Check className="w-3.5 h-3.5 text-[#7DD3FC]" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copied ? 'Copied' : 'Copy JSON'}</span>
                   </button>
 
@@ -258,7 +256,7 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                     <button
                       type="button"
                       onClick={() => downloadGeoJson(spots)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FF5A1F] hover:bg-[#E04810] text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#B91C1C] to-[#991B1B] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:from-[#DC2626] hover:to-[#B91C1C]"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download .geojson</span>
@@ -267,7 +265,7 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({ spots, o
                 </div>
               </div>
 
-              <pre className="rounded-2xl bg-black/50 border border-white/10 p-4 text-[11px] font-mono-tech text-slate-200 whitespace-pre-wrap break-words max-w-full max-h-[360px] overflow-y-auto leading-relaxed">
+              <pre className="scroll-pane rounded-2xl bg-black/50 border border-white/10 p-4 text-[11px] font-mono-tech text-slate-200 whitespace-pre-wrap break-words max-w-full max-h-[360px] overflow-y-auto leading-relaxed">
                 {activeTab === 'geojson' ? geoJsonString : schemaOrgString}
               </pre>
             </div>

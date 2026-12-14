@@ -1,6 +1,16 @@
-import React from 'react';
-import { Briefcase, Compass, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Briefcase,
+  Check,
+  Compass,
+  Globe,
+  Menu,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { Currency } from '../types/palawan';
+import { BADGE_CRIMSON, ICON_ACTION, ICON_META, ICON_STROKE, NAV_GLASS } from './ui/glass';
 
 interface NavbarProps {
   currency: Currency;
@@ -10,6 +20,28 @@ interface NavbarProps {
   onOpenAdmin: () => void;
 }
 
+interface NavLink {
+  label: string;
+  href: string;
+  sectionId: string;
+}
+
+const NAV_LINKS: NavLink[] = [
+  { label: 'Curated Places', href: '#highlights', sectionId: 'highlights' },
+  { label: 'Spatial Atlas', href: '#atlas', sectionId: 'atlas' },
+  { label: 'Verified Registry', href: '#agent-specs', sectionId: 'agent-specs' },
+  { label: 'Map View', href: '#palawan-map-container', sectionId: 'palawan-map-container' },
+];
+
+/** The last link only appears once the row has room (lg and up). */
+const LINK_BREAKPOINT: Record<string, string> = {
+  'palawan-map-container': 'hidden lg:flex',
+};
+
+/**
+ * Slim single-row glass header. On mobile the wordmark, currency toggle, Trip
+ * pill and menu button stay on one line; the links move into a small sheet.
+ */
 export const Navbar: React.FC<NavbarProps> = ({
   currency,
   onCurrencyChange,
@@ -17,76 +49,200 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenItinerary,
   onOpenAdmin,
 }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const nextCurrency: Currency = currency === 'USD' ? 'PHP' : 'USD';
+
+  // The sheet is mobile-only: close it when the viewport grows past md.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const closeOnWide = () => {
+      if (mq.matches) setMenuOpen(false);
+    };
+    mq.addEventListener('change', closeOnWide);
+    return () => mq.removeEventListener('change', closeOnWide);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   return (
     <header className="no-print sticky top-0 z-40">
-      <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 pb-1.5">
-        <div className="spatial-glass rounded-full border border-white/15 px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-6 min-w-0">
-          {/* Zone 1: Single-Line Wordmark */}
+      <div className="mx-auto max-w-[1380px] px-3 pb-1.5 pt-2.5 sm:px-6 lg:px-8">
+        <div
+          className={`${NAV_GLASS} flex h-14 min-w-0 items-center justify-between gap-2 rounded-2xl px-3 sm:gap-5 sm:px-5`}
+        >
+          {/* Brand */}
           <a
             href="#top"
-            className="font-display text-[15px] sm:text-lg font-extrabold tracking-tight whitespace-nowrap shrink-0 flex items-baseline gap-1"
+            className="flex shrink-0 items-center gap-2 whitespace-nowrap"
+            aria-label="Palawan Escape home"
           >
-            <span className="text-white">PALAWAN</span>
-            <span className="font-editorial italic font-medium text-[#2DD4BF]">Escape</span>
+            <Compass
+              size={ICON_ACTION}
+              strokeWidth={ICON_STROKE}
+              className="shrink-0 text-[#7DD3FC]"
+            />
+            <span className="flex items-baseline gap-1">
+              <span className="font-display text-[13.5px] font-extrabold uppercase tracking-[0.06em] text-[#F8FAFC] sm:text-[15px]">
+                Palawan
+              </span>
+              <span className="font-editorial text-[15px] font-medium italic text-[#CBD5E1] sm:text-[17px]">
+                Escape
+              </span>
+            </span>
           </a>
 
-          {/* Zone 2: Clean Typographic Nav Links */}
-          <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-slate-300">
-            <a
-              href="#highlights"
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Curated Places
-            </a>
-            <a
-              href="#atlas"
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Spatial Atlas
-            </a>
-            <a
-              href="#agent-specs"
-              className="hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Verified Registry
-            </a>
+          {/* Tablet / desktop links, with the active section marked */}
+          <nav
+            aria-label="Sections"
+            className="hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1"
+          >
+            {NAV_LINKS.map((link) => {
+              const isActive = link.sectionId === 'atlas';
+              return (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  aria-current={isActive ? 'true' : undefined}
+                  className={`${LINK_BREAKPOINT[link.sectionId] ?? 'flex'} relative whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                    isActive
+                      ? 'text-[#F8FAFC]'
+                      : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {link.label}
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -bottom-[3px] left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full bg-[#7DD3FC]"
+                    />
+                  )}
+                </a>
+              );
+            })}
           </nav>
 
-          {/* Zone 3: Currency + Back Office + Trip Planner CTA */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Utility cluster */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onCurrencyChange(currency === 'USD' ? 'PHP' : 'USD')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Toggle USD / PHP display rates"
+              onClick={() => onCurrencyChange(nextCurrency)}
+              title={`Display prices in ${nextCurrency}`}
+              aria-label={`Prices shown in ${currency}. Switch to ${nextCurrency}.`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11.5px] font-semibold tabular-nums transition-colors hover:border-white/20 hover:bg-white/[0.12] sm:px-3"
             >
-              <Compass className="w-3.5 h-3.5 text-[#2DD4BF]" />
-              <span className="tabular-nums">{currency}</span>
+              <Globe
+                size={ICON_META}
+                strokeWidth={ICON_STROKE}
+                className="shrink-0 text-[#94A3B8]"
+              />
+              <span
+                className={`${currency === 'PHP' ? 'text-[#F8FAFC]' : 'text-[#94A3B8]'} ${
+                  currency === 'PHP' ? '' : 'hidden lg:inline'
+                }`}
+              >
+                ₱ PHP
+              </span>
+              <span aria-hidden="true" className="hidden text-[#475569] lg:inline">
+                ·
+              </span>
+              <span
+                className={`${currency === 'USD' ? 'text-[#F8FAFC]' : 'text-[#94A3B8]'} ${
+                  currency === 'USD' ? '' : 'hidden lg:inline'
+                }`}
+              >
+                $ USD
+              </span>
             </button>
 
             <button
               type="button"
               onClick={onOpenAdmin}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/18 text-white border border-white/15 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Open Back Office Catalog Manager"
+              title="Open the Back Office catalog manager"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#F8FAFC] transition-colors hover:bg-white/[0.12] sm:px-3"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-200" />
-              <span>Admin</span>
+              <SlidersHorizontal
+                size={ICON_META}
+                strokeWidth={ICON_STROKE}
+                className="shrink-0"
+              />
+              <span className="hidden lg:inline">Admin</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenItinerary}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-5 py-2 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs sm:text-[13px] font-semibold shadow-sm transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+              className={`${BADGE_CRIMSON} tabular-nums`}
+              aria-label={`Open trip planner, ${itineraryCount} stops saved`}
             >
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>Trip</span>
-              <span className="tabular-nums bg-white/20 px-1.5 py-0.5 rounded-full text-[11px] leading-none">
-                {itineraryCount}
-              </span>
+              <Briefcase size={ICON_META} strokeWidth={ICON_STROKE} className="shrink-0" />
+              <span className="hidden sm:inline">Trip</span>
+              <span>({itineraryCount})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav-sheet"
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white md:hidden"
+            >
+              {menuOpen ? (
+                <X size={ICON_ACTION} strokeWidth={ICON_STROKE} />
+              ) : (
+                <Menu size={ICON_ACTION} strokeWidth={ICON_STROKE} />
+              )}
             </button>
           </div>
         </div>
+
+        {/* Mobile sheet */}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.nav
+              id="mobile-nav-sheet"
+              aria-label="Sections"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className={`${NAV_GLASS} mt-1.5 overflow-hidden rounded-2xl p-1.5 md:hidden`}
+            >
+              {NAV_LINKS.map((link) => {
+                const isActive = link.sectionId === 'atlas';
+                return (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMenuOpen(false)}
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                      isActive
+                        ? 'bg-white/[0.08] text-[#F8FAFC]'
+                        : 'text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    {link.label}
+                    {isActive && (
+                      <Check
+                        size={ICON_META}
+                        strokeWidth={ICON_STROKE}
+                        className="text-[#7DD3FC]"
+                      />
+                    )}
+                  </a>
+                );
+              })}
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </div>
     </header>
   );

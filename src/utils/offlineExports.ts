@@ -1,7 +1,12 @@
 import { ItineraryItem, PalawanSpot, TripSettings } from '../types/palawan';
+import { formatRate } from './currency';
 
-const escapeHtml = (input: string): string =>
-  input
+/* -------------------------------------------------------------------------- */
+/* Shared helpers                                                             */
+/* -------------------------------------------------------------------------- */
+
+export const escapeHtml = (input: string): string =>
+  String(input ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -20,16 +25,45 @@ const triggerDownload = (filename: string, content: string, mimeType: string) =>
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-export const buildOrderedSchedule = (items: ItineraryItem[], spots: PalawanSpot[]) => {
+export const DEFAULT_TRIP_DAYS = 6;
+
+/**
+ * Days between the trip start and end dates (inclusive), clamped to a sane
+ * range. Falls back to `DEFAULT_TRIP_DAYS` when the dates are missing/invalid.
+ */
+export function getTripLength(settings: TripSettings): number {
+  const start = new Date(`${settings.startDate}T00:00:00`);
+  const end = new Date(`${settings.endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return DEFAULT_TRIP_DAYS;
+  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  return Math.min(60, Math.max(1, days));
+}
+
+export interface ScheduledEntry {
+  item: ItineraryItem;
+  spot: PalawanSpot;
+}
+
+/** Joins itinerary items to spots, dropping unknown ids, ordered by day. */
+export const buildOrderedSchedule = (items: ItineraryItem[], spots: PalawanSpot[]): ScheduledEntry[] => {
   const spotMap = new Map(spots.map((s) => [s.id, s]));
   return items
-    .map((item) => ({
-      item,
-      spot: spotMap.get(item.spotId),
-    }))
-    .filter((entry): entry is { item: ItineraryItem; spot: PalawanSpot } => Boolean(entry.spot))
-    .sort((a, b) => a.item.day - b.item.day);
+    .map((item) => ({ item, spot: spotMap.get(item.spotId) }))
+    .filter((entry): entry is ScheduledEntry => Boolean(entry.spot))
+    .sort((a, b) => a.item.day - b.item.day || a.spot.name.localeCompare(b.spot.name));
 };
+
+const groupByDay = (schedule: ScheduledEntry[]): Map<number, ScheduledEntry[]> => {
+  const grouped = new Map<number, ScheduledEntry[]>();
+  schedule.forEach((entry) => {
+    grouped.set(entry.item.day, [...(grouped.get(entry.item.day) ?? []), entry]);
+  });
+  return grouped;
+};
+
+/* -------------------------------------------------------------------------- */
+/* Offline HTML                                                               */
+/* -------------------------------------------------------------------------- */
 
 export const downloadOfflineHtmlItinerary = (
   items: ItineraryItem[],
@@ -37,67 +71,60 @@ export const downloadOfflineHtmlItinerary = (
   settings: TripSettings
 ) => {
   const schedule = buildOrderedSchedule(items, spots);
-  const groupedByDay = new Map<number, { item: ItineraryItem; spot: PalawanSpot }[]>();
-
-  schedule.forEach((entry) => {
-    const existing = groupedByDay.get(entry.item.day) || [];
-    existing.push(entry);
-    groupedByDay.set(entry.item.day, existing);
-  });
-
+  const groupedByDay = groupByDay(schedule);
   const dayNumbers = Array.from(groupedByDay.keys()).sort((a, b) => a - b);
 
   const daySectionsHtml = dayNumbers
     .map((day) => {
-      const entries = groupedByDay.get(day) || [];
+      const entries = groupedByDay.get(day) ?? [];
       const cardsHtml = entries
         .map(({ item, spot }) => {
           const bookingHtml = [
-            spot.bookingLinks.officialUrl
-              ? `<a href="${escapeHtml(spot.bookingLinks.officialUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(spot.bookingLinks.officialLabel || 'Official Site')}</a>`
-              : '',
-            spot.bookingLinks.bookingComUrl
-              ? `<a href="${escapeHtml(spot.bookingLinks.bookingComUrl)}" target="_blank" rel="noopener noreferrer">Booking.com</a>`
-              : '',
-            spot.bookingLinks.agodaUrl
-              ? `<a href="${escapeHtml(spot.bookingLinks.agodaUrl)}" target="_blank" rel="noopener noreferrer">Agoda</a>`
-              : '',
-            spot.bookingLinks.airbnbUrl
-              ? `<a href="${escapeHtml(spot.bookingLinks.airbnbUrl)}" target="_blank" rel="noopener noreferrer">Airbnb</a>`
-              : '',
-            spot.socialLinks?.facebookUrl
-              ? `<a href="${escapeHtml(spot.socialLinks.facebookUrl)}" target="_blank" rel="noopener noreferrer">Facebook</a>`
-              : '',
-            spot.socialLinks?.instagramUrl
-              ? `<a href="${escapeHtml(spot.socialLinks.instagramUrl)}" target="_blank" rel="noopener noreferrer">Instagram</a>`
-              : '',
-            spot.socialLinks?.tiktokUrl
-              ? `<a href="${escapeHtml(spot.socialLinks.tiktokUrl)}" target="_blank" rel="noopener noreferrer">TikTok</a>`
-              : '',
+            [spot.bookingLinks.officialUrl, spot.bookingLinks.officialLabel || 'Official Site'],
+            [spot.bookingLinks.bookingComUrl, 'Booking.com'],
+            [spot.bookingLinks.agodaUrl, 'Agoda'],
+            [spot.bookingLinks.airbnbUrl, 'Airbnb'],
+            [spot.socialLinks?.facebookUrl, 'Facebook'],
+            [spot.socialLinks?.instagramUrl, 'Instagram'],
+            [spot.socialLinks?.tiktokUrl, 'TikTok'],
           ]
-            .filter(Boolean)
+            .filter(([url]) => Boolean(url))
+            .map(
+              ([url, label]) =>
+                `<a href="${escapeHtml(String(url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+                  String(label)
+                )}</a>`
+            )
             .join(' ');
 
-          const rateLine = spot.priceUsd
-            ? settings.currency === 'PHP'
-              ? `From ₱${Math.round(spot.priceUsd * 58).toLocaleString()}/night`
-              : `From $${spot.priceUsd.toLocaleString()}/night`
-            : spot.feeNote;
+          const rateLine =
+            formatRate(spot.priceUsd, settings.currency, { suffix: 'night', style: 'long' }) ??
+            spot.feeNote;
 
           return `
             <article class="card">
-              <div class="meta">${escapeHtml(spot.hubName)} &middot; ${escapeHtml(spot.categoryLabel)} &middot; ${spot.rating.toFixed(1)} &#9733;</div>
+              <div class="meta">${escapeHtml(spot.hubName)} &middot; ${escapeHtml(
+                spot.categoryLabel
+              )}</div>
               <h3>${escapeHtml(spot.name)}</h3>
               <p class="desc">${escapeHtml(spot.description)}</p>
               <div class="grid">
-                <div><strong>GPS:</strong> <code>${spot.lat.toFixed(4)}° N, ${spot.lng.toFixed(4)}° E</code></div>
+                <div><strong>GPS:</strong> <code>${spot.lat.toFixed(4)}° N, ${spot.lng.toFixed(
+                  4
+                )}° E</code></div>
                 <div><strong>Best Window:</strong> ${escapeHtml(spot.bestTime)}</div>
                 <div><strong>Fees / Rate:</strong> ${escapeHtml(rateLine)}</div>
                 <div><strong>Location:</strong> ${escapeHtml(spot.locationLabel)}</div>
               </div>
-              ${item.notes ? `<div class="note"><strong>Traveler Note:</strong> ${escapeHtml(item.notes)}</div>` : ''}
+              ${
+                item.notes
+                  ? `<div class="note"><strong>Traveler Note:</strong> ${escapeHtml(item.notes)}</div>`
+                  : ''
+              }
               <div class="links">
-                <a href="https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lng}#map=15/${spot.lat}/${spot.lng}" target="_blank" rel="noopener noreferrer">OpenStreetMap Pin</a>
+                <a href="https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${
+                  spot.lng
+                }#map=15/${spot.lat}/${spot.lng}" target="_blank" rel="noopener noreferrer">OpenStreetMap Pin</a>
                 ${bookingHtml}
               </div>
             </article>
@@ -149,8 +176,12 @@ export const downloadOfflineHtmlItinerary = (
       <div class="brand">PALAWAN ESCAPE &middot; OFFLINE TRAVEL PACK</div>
       <h1>Puerto Princesa &rarr; Port Barton &rarr; El Nido &rarr; Coron</h1>
       <p class="summary">
-        Dates: <strong>${escapeHtml(settings.startDate)}</strong> to <strong>${escapeHtml(settings.endDate)}</strong>
-        &middot; Travelers: <strong>${settings.adults}</strong> ${settings.adults === 1 ? 'adult' : 'adults'}
+        Dates: <strong>${escapeHtml(settings.startDate)}</strong> to <strong>${escapeHtml(
+          settings.endDate
+        )}</strong>
+        &middot; Travelers: <strong>${settings.adults}</strong> ${
+          settings.adults === 1 ? 'adult' : 'adults'
+        }
         &middot; Saved Stops: <strong>${schedule.length}</strong>
       </p>
       <div class="tips">
@@ -165,7 +196,52 @@ export const downloadOfflineHtmlItinerary = (
   triggerDownload('palawan-escape-itinerary.html', html, 'text/html;charset=utf-8');
 };
 
-const formatIcsDate = (dateStr: string, dayOffset: number): string => {
+/* -------------------------------------------------------------------------- */
+/* iCalendar (RFC 5545)                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Escapes a text value for an iCalendar property: backslash, semicolon, comma
+ * and newlines must be escaped (RFC 5545 §3.3.11).
+ */
+export const escapeIcsText = (text: string): string =>
+  String(text ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+
+/**
+ * Folds a content line at 75 octets, continuing with a single leading space
+ * (RFC 5545 §3.1). Multi-byte characters are never split across lines.
+ */
+export function foldIcsLine(line: string): string {
+  const encoder = new TextEncoder();
+  if (encoder.encode(line).length <= 75) return line;
+
+  const chunks: string[] = [];
+  let current = '';
+  let currentBytes = 0;
+  // Continuation lines start with a space, so they hold 74 octets of content.
+  const limit = () => (chunks.length === 0 ? 75 : 74);
+
+  for (const char of line) {
+    const bytes = encoder.encode(char).length;
+    if (currentBytes + bytes > limit()) {
+      chunks.push(current);
+      current = '';
+      currentBytes = 0;
+    }
+    current += char;
+    currentBytes += bytes;
+  }
+  if (current) chunks.push(current);
+
+  return chunks.map((chunk, index) => (index === 0 ? chunk : ` ${chunk}`)).join('\r\n');
+}
+
+/** Formats a `YYYY-MM-DD` date offset by whole days as an iCalendar DATE value. */
+export const formatIcsDate = (dateStr: string, dayOffset: number): string => {
   const base = new Date(`${dateStr}T09:00:00`);
   if (Number.isNaN(base.getTime())) {
     const fallback = new Date();
@@ -179,21 +255,31 @@ const formatIcsDate = (dateStr: string, dayOffset: number): string => {
   return `${year}${month}${day}`;
 };
 
-const escapeIcsText = (text: string): string =>
-  text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
-
-export const downloadIcsCalendar = (
+export const buildIcsCalendar = (
   items: ItineraryItem[],
   spots: PalawanSpot[],
   settings: TripSettings
-) => {
+): string => {
   const schedule = buildOrderedSchedule(items, spots);
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const tripLength = getTripLength(settings);
+
+  // Repeated days for the same stay are merged into one multi-day event so a
+  // four-night booking is not exported as four separate one-day events.
+  const occurrenceCounts = new Map<string, number>();
+  schedule.forEach(({ spot }) => {
+    occurrenceCounts.set(spot.id, (occurrenceCounts.get(spot.id) ?? 0) + 1);
+  });
 
   const events = schedule
-    .map(({ item, spot }, idx) => {
-      const eventDate = formatIcsDate(settings.startDate, Math.max(0, item.day - 1));
-      const nextDate = formatIcsDate(settings.startDate, Math.max(1, item.day));
+    .map(({ item, spot }) => {
+      const startDayOffset = Math.min(Math.max(0, item.day - 1), tripLength - 1);
+      const isStay = spot.category === 'resort' || spot.category === 'eco-lodge';
+      const nights = isStay ? Math.max(1, occurrenceCounts.get(spot.id) ?? 1) : 1;
+      const endDayOffset = Math.min(startDayOffset + nights, tripLength);
+      const eventDate = formatIcsDate(settings.startDate, startDayOffset);
+      const nextDate = formatIcsDate(settings.startDate, endDayOffset);
+
       const descParts = [
         `${spot.categoryLabel} in ${spot.hubName}`,
         spot.description,
@@ -204,24 +290,26 @@ export const downloadIcsCalendar = (
         item.notes ? `Notes: ${item.notes}` : '',
       ]
         .filter(Boolean)
-        .join('\\n');
+        .join('\n');
 
-      return [
+      const lines = [
         'BEGIN:VEVENT',
-        `UID:palawan-escape-${spot.id}-${idx}@palawanescape.local`,
+        `UID:palawan-escape-${spot.id}@palawanescape.app`,
         `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${eventDate}`,
         `DTEND;VALUE=DATE:${nextDate}`,
         `SUMMARY:${escapeIcsText(`Day ${item.day}: ${spot.name} (${spot.hubName})`)}`,
         `LOCATION:${escapeIcsText(spot.locationLabel)}`,
         `GEO:${spot.lat.toFixed(6)};${spot.lng.toFixed(6)}`,
-        `DESCRIPTION:${descParts}`,
+        `DESCRIPTION:${escapeIcsText(descParts)}`,
         'END:VEVENT',
-      ].join('\r\n');
+      ];
+
+      return lines.map(foldIcsLine).join('\r\n');
     })
     .join('\r\n');
 
-  const ics = [
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//PALAWAN ESCAPE//Offline Itinerary//EN',
@@ -229,18 +317,43 @@ export const downloadIcsCalendar = (
     'METHOD:PUBLISH',
     events,
     'END:VCALENDAR',
-  ].join('\r\n');
+  ];
 
-  triggerDownload('palawan-escape-itinerary.ics', ics, 'text/calendar;charset=utf-8');
+  return lines.filter(Boolean).join('\r\n') + '\r\n';
 };
 
+export const downloadIcsCalendar = (
+  items: ItineraryItem[],
+  spots: PalawanSpot[],
+  settings: TripSettings
+) => {
+  triggerDownload(
+    'palawan-escape-itinerary.ics',
+    buildIcsCalendar(items, spots, settings),
+    'text/calendar;charset=utf-8'
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* GeoJSON + Schema.org                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Ratings are only exported when their source has actually been verified.
+ * Editorial scores stay in the UI but never leak into machine-readable data.
+ */
+export const isRatingPublishable = (spot: PalawanSpot): boolean =>
+  spot.verification.ratingsVerified === true &&
+  Boolean(spot.verification.ratingSource) &&
+  spot.reviewCount > 0;
+
 export const buildGeoJsonFeatureCollection = (spots: PalawanSpot[]) => ({
-  type: 'FeatureCollection',
+  type: 'FeatureCollection' as const,
   features: spots.map((spot) => ({
-    type: 'Feature',
+    type: 'Feature' as const,
     id: spot.id,
     geometry: {
-      type: 'Point',
+      type: 'Point' as const,
       coordinates: [spot.lng, spot.lat],
     },
     properties: {
@@ -249,8 +362,9 @@ export const buildGeoJsonFeatureCollection = (spots: PalawanSpot[]) => ({
       category: spot.category,
       categoryLabel: spot.categoryLabel,
       location: spot.locationLabel,
-      rating: spot.rating,
-      reviewCount: spot.reviewCount,
+      ...(isRatingPublishable(spot)
+        ? { rating: spot.rating, reviewCount: spot.reviewCount, ratingSource: spot.verification.ratingSource }
+        : {}),
       bestTime: spot.bestTime,
       feeNote: spot.feeNote,
       priceUsd: spot.priceUsd ?? null,
@@ -301,11 +415,15 @@ export const buildSchemaOrgGraph = (spots: PalawanSpot[]) => ({
         latitude: spot.lat,
         longitude: spot.lng,
       },
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: spot.rating,
-        reviewCount: spot.reviewCount,
-      },
+      ...(isRatingPublishable(spot)
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: spot.rating,
+              reviewCount: spot.reviewCount,
+            },
+          }
+        : {}),
     },
   })),
 });
@@ -318,4 +436,3 @@ export const downloadGeoJson = (spots: PalawanSpot[]) => {
     'application/geo+json;charset=utf-8'
   );
 };
-

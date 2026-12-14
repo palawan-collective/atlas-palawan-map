@@ -1,20 +1,21 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
+  BadgeCheck,
+  BedDouble,
   Calendar,
-  Compass,
-  MapPin,
   Palmtree,
-  ShieldCheck,
-  Star,
+  Sparkles,
   Sun,
+  Trees,
   Users,
   Waves,
 } from 'lucide-react';
-import { HERO_IMAGE_URL, PALAWAN_HUBS } from '../data/palawanData';
+import { HERO_IMAGES, PALAWAN_HUBS } from '../data/palawanData';
 import { FilterTab, HubId, PalawanSpot, TripSettings } from '../types/palawan';
 import { PalawanImage } from './PalawanImage';
+import { ICON_ACTION, ICON_META, ICON_STROKE, SECTION_LABEL } from './ui/glass';
 
 interface HeroBannerProps {
   spots: PalawanSpot[];
@@ -25,16 +26,32 @@ interface HeroBannerProps {
   tripSettings: TripSettings;
   onUpdateTripSettings: (patch: Partial<TripSettings>) => void;
   onSearchSubmit: () => void;
-  onOpenDetail: (spot: PalawanSpot) => void;
 }
 
-const CATEGORY_QUICK_TABS: { id: FilterTab; label: string; icon: typeof Waves }[] = [
+type CategoryTab = { id: Exclude<FilterTab, 'all'>; label: string; icon: typeof Waves };
+
+const CATEGORY_TABS: CategoryTab[] = [
   { id: 'lagoon', label: 'Lagoons', icon: Waves },
   { id: 'beach', label: 'Beaches', icon: Palmtree },
-  { id: 'resort', label: 'Resorts', icon: Compass },
-  { id: 'eco-lodge', label: 'Eco-Lodges', icon: Sun },
+  { id: 'resort', label: 'Resorts', icon: BedDouble },
+  { id: 'eco-lodge', label: 'Eco-Lodges', icon: Trees },
 ];
 
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: '2-digit',
+  day: '2-digit',
+  year: 'numeric',
+});
+
+const formatDate = (value: string): string => {
+  const parsed = new Date(`${value}T00:00:00`);
+  return Number.isNaN(parsed.getTime()) ? value : dateFormatter.format(parsed);
+};
+
+/**
+ * Editorial hero: kicker row, two-line headline, island-hub quick-jump strip and
+ * the unified search/filter console. The scenic plate is full-bleed behind it.
+ */
 export const HeroBanner: React.FC<HeroBannerProps> = ({
   spots,
   selectedHub,
@@ -44,294 +61,297 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   tripSettings,
   onUpdateTripSettings,
   onSearchSubmit,
-  onOpenDetail,
 }) => {
-  const topExperiences = [...spots]
-    .sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount)
-    .slice(0, 3);
+  /**
+   * The hero is chosen by the hub you are browsing — never at random and never
+   * inside a carousel. Coron gets its own photograph; every other hub falls
+   * back to the El Nido plate. Two pre-cropped files are served so a phone
+   * never gets a landscape sliver of sky.
+   */
+  const hero = HERO_IMAGES[selectedHub] ?? HERO_IMAGES.default;
 
   return (
-    <section id="top" className="no-print pt-4 pb-8">
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="top" className="no-print relative isolate pb-6 pt-1 sm:pb-8">
+      {/* Full-bleed scenic plate. Kept inside the hero's own stacking context
+          (isolate + z-0) so it can never fall behind the page canvas. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[100svh] max-h-[760px] overflow-hidden sm:h-[660px] lg:h-[720px]">
+        {/* Phone gets the 4:5 crop, tablet/desktop the 16:9 crop. Both are <img>
+            elements with explicit dimensions-free object-cover, so there is no
+            layout shift when they decode. */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={`${selectedHub}-tall`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
+            className="absolute inset-0 sm:hidden"
+          >
+            <PalawanImage
+              src={hero.tall}
+              alt={hero.alt}
+              theme="lagoon"
+              className="h-full w-full motion-safe:animate-hero-drift"
+              eager
+              focalPoint="50% 50%"
+            />
+          </motion.div>
+        </AnimatePresence>
+
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={`${selectedHub}-wide`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
+            className="absolute inset-0 hidden sm:block"
+          >
+            <PalawanImage
+              src={hero.wide}
+              alt={hero.alt}
+              theme="lagoon"
+              className="h-full w-full motion-safe:animate-hero-drift"
+              eager
+              focalPoint={hero.focal}
+            />
+          </motion.div>
+        </AnimatePresence>
+
+        {/*
+          No full-bleed scrim. A wash dark enough to carry body text also erases
+          the photograph, so the two jobs are split: the image stays untouched
+          here, and the copy sits in its own glass panel below. Only two light
+          fades remain — one so the sticky header reads, one to join the page.
+        */}
+        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#070C18]/85 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#070C18] to-transparent" />
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
+        {/*
+          Glass that actually shows the photograph through it: a light blur plus
+          a *directional* inner scrim. The panel edge stays see-through, while
+          the bottom-left corner — where the copy sits — darkens enough to hold
+          its contrast against bright water. A flat alpha cannot do both.
+        */}
+        <div className="mt-4 max-w-2xl rounded-2xl border border-white/12 bg-[#080E1C]/45 p-4 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.10)] sm:mt-6 sm:p-6">
+        {/* Kicker */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] font-medium text-[#CBD5E1] [text-shadow:0_1px_8px_rgba(3,7,18,0.9)]"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Sparkles
+              size={ICON_META}
+              strokeWidth={ICON_STROKE}
+              className="shrink-0 text-[#7DD3FC]"
+            />
+            Palawan Archipelago
+          </span>
+          <span aria-hidden="true" className="text-[#334155]">
+            ·
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <BadgeCheck
+              size={ICON_META}
+              strokeWidth={ICON_STROKE}
+              className="shrink-0 text-[#7DD3FC]"
+            />
+            <span className="tabular-nums">{spots.length} Verified Sites</span>
+          </span>
+          <span aria-hidden="true" className="text-[#334155]">
+            ·
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Sun
+              size={ICON_META}
+              strokeWidth={ICON_STROKE}
+              className="shrink-0 text-[#F59E0B]"
+            />
+            <span className="tabular-nums">29°C</span>
+            <span className="text-[#64748B]">·</span>
+            Dec–May Peak Season
+          </span>
+        </motion.div>
+
+        {/* Headline + subcopy */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className="relative rounded-[28px] sm:rounded-[32px] overflow-hidden min-h-[540px] lg:min-h-[600px] flex flex-col justify-between p-4 sm:p-8 lg:p-10 border border-white/15 spatial-hero-depth"
+          transition={{ duration: 0.4, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+          className="mt-3"
         >
-          {/* Full-Bleed Lagoon Scenic Backdrop */}
-          <div className="absolute inset-0">
-            <PalawanImage
-              src={HERO_IMAGE_URL}
-              alt="Big Lagoon limestone cliffs and emerald waters in El Nido, Palawan"
-              theme="lagoon"
-              className="w-full h-full"
-              eager
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#051020]/96 via-[#07162B]/84 to-[#07162B]/68" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#061224]/95 via-[#071426]/35 to-[#061224]/45" />
-          </div>
+          <h1 className="font-display text-[clamp(1.85rem,8.4vw,3.6rem)] font-extrabold leading-[1.04] tracking-tight text-[#F8FAFC] [text-wrap:balance] [text-shadow:0_2px_14px_rgba(3,7,18,0.85),0_1px_3px_rgba(3,7,18,0.9)] sm:leading-[1.02]">
+            Escape to Palawan&rsquo;s{' '}
+            <span className="font-editorial font-medium italic text-[#E8EEF7]">
+              hidden coasts.
+            </span>
+          </h1>
+          <p className="mt-3.5 max-w-xl text-[13px] leading-relaxed text-[#CBD5E1] [text-shadow:0_1px_10px_rgba(3,7,18,0.9)] sm:text-[13.5px]">
+            Explore curated beaches, limestone lagoons, and verified island stays across Puerto
+            Princesa, Port Barton, El Nido, and Coron—complete with open-source GPS maps, direct
+            booking links, and offline itinerary exports.
+          </p>
+        </motion.div>
+        </div>
 
-          {/* Top Bar Inside Vista */}
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
-            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/90 font-medium min-w-0">
-              <MapPin className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              <span>Palawan Archipelago · Philippines</span>
-              <span aria-hidden="true" className="text-white/40">
-                ·
-              </span>
-              <span className="inline-flex items-center gap-1 text-emerald-300">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>{spots.length} Verified Sites</span>
-              </span>
-            </div>
-
-            <div className="spatial-glass-dark rounded-2xl px-3.5 py-2 border border-white/15 inline-flex items-center gap-2.5 text-white self-start sm:self-auto">
-              <Sun className="w-4 h-4 text-amber-300 shrink-0" />
-              <div className="text-xs leading-tight">
-                <span className="font-semibold tabular-nums">29°C</span>
-                <span className="text-white/75 ml-1.5">Peak Season · Dec – May</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Middle Stage: Editorial Copy + Hub Matrix (Left) + Glass Preview Cards (Right) */}
-          <div className="relative z-10 my-6 sm:my-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-center min-w-0">
-            <div className="lg:col-span-7 text-white min-w-0">
-              <h1 className="font-display text-[clamp(2rem,4.4vw,3.85rem)] font-extrabold tracking-tight leading-[1.05] [text-wrap:balance] max-w-2xl">
-                Escape to{' '}
-                <span className="font-editorial italic font-medium text-emerald-300">
-                  Palawan’s
-                </span>{' '}
-                hidden coasts.
-              </h1>
-
-              <p className="mt-3.5 text-sm sm:text-[15px] text-white/85 leading-relaxed max-w-xl">
-                Explore curated beaches, limestone lagoons, and verified island stays across Puerto
-                Princesa, Port Barton, El Nido, and Coron—complete with open-source GPS maps,
-                direct booking links, and offline itinerary exports.
-              </p>
-
-              {/* Interactive 4-Hub Selector Row */}
-              <div className="mt-5">
-                <div className="text-xs font-medium text-white/75 mb-2.5 flex items-center gap-3">
-                  <span>Select Island Hub</span>
-                  {selectedHub !== 'all' && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectHub('all')}
-                      className="text-emerald-300 hover:underline font-semibold cursor-pointer"
-                    >
-                      Show All 4 Hubs
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {PALAWAN_HUBS.map((hub) => {
-                    const isActive = selectedHub === hub.id;
-                    const count = spots.filter((s) => s.hub === hub.id).length;
-                    return (
-                      <motion.button
-                        key={hub.id}
-                        type="button"
-                        whileHover={{ y: -2 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() => {
-                          onSelectHub(hub.id);
-                          onSearchSubmit();
-                        }}
-                        className={`text-left p-3 rounded-2xl border transition-all cursor-pointer min-w-0 ${
-                          isActive
-                            ? 'bg-[#0D9488] text-white border-[#2DD4BF]/60 shadow-lg'
-                            : 'spatial-glass-dark text-white border-white/15 hover:bg-white/15'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1 min-w-0">
-                          <span className="font-display text-xs font-bold truncate">
-                            {hub.name}
-                          </span>
-                          <ArrowRight
-                            className={`w-3 h-3 shrink-0 ${
-                              isActive ? 'text-white' : 'text-[#2DD4BF]'
-                            }`}
-                          />
-                        </div>
-                        <div
-                          className={`mt-1 text-[11px] font-mono-tech tabular-nums truncate ${
-                            isActive ? 'text-teal-50' : 'text-slate-300'
-                          }`}
-                        >
-                          {count} stops · {hub.center[0].toFixed(1)}°N
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Right 5 Cols: Floating Frosted Glass "Top Experiences" & "Explore Map" Previews */}
-            <div className="lg:col-span-5 space-y-3 min-w-0">
-              <div className="spatial-glass-dark rounded-[22px] p-4 border border-white/18 text-white min-w-0">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="font-display text-xs font-bold tracking-tight">
-                    Top Rated Experiences
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onSearchSubmit}
-                    className="text-[11px] font-semibold text-emerald-300 hover:underline cursor-pointer"
-                  >
-                    View all
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {topExperiences.map((spot) => (
-                    <button
-                      key={spot.id}
-                      type="button"
-                      onClick={() => onOpenDetail(spot)}
-                      className="w-full text-left flex items-center gap-3 p-2 rounded-2xl bg-white/8 hover:bg-white/16 border border-white/10 transition-colors cursor-pointer group min-w-0"
-                    >
-                      <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0">
-                        <PalawanImage
-                          src={spot.imageUrl}
-                          alt={spot.name}
-                          theme={spot.category}
-                          className="w-full h-full group-hover:scale-105 transition-transform duration-300"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-display text-xs font-bold text-white truncate">
-                          {spot.name}
-                        </div>
-                        <div className="text-[11px] text-white/70 truncate mt-0.5">
-                          {spot.hubName} · {spot.categoryLabel}
-                        </div>
-                      </div>
-                      <div className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-amber-300 tabular-nums pr-1">
-                        <Star className="w-3 h-3 fill-amber-300" />
-                        <span>{spot.rating.toFixed(1)}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
+        {/* Island hub quick-jump strip */}
+        <div className="mt-8 sm:mt-11">
+          <div className="mb-2.5 flex items-center justify-between gap-3">
+            <h2 className={SECTION_LABEL}>Select Island Hub</h2>
+            {selectedHub !== 'all' && (
               <button
                 type="button"
-                onClick={() => {
-                  const el = document.getElementById('palawan-map-container');
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }}
-                className="w-full text-left spatial-glass-dark rounded-[20px] px-4 py-3 border border-white/18 text-white flex items-center justify-between gap-3 hover:bg-white/15 transition-colors cursor-pointer group min-w-0"
+                onClick={() => onSelectHub('all')}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#94A3B8] underline-offset-4 transition-colors hover:text-white hover:underline"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
-                    <Compass className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-display text-xs font-bold truncate">
-                      Interactive Open-Source Map
-                    </div>
-                    <div className="text-[11px] text-white/70 truncate">
-                      MapLibre · Street, Satellite &amp; Dark · {spots.length} pins
-                    </div>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-emerald-300 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                Show all hubs
+                <ArrowRight size={14} strokeWidth={ICON_STROKE} />
+              </button>
+            )}
+          </div>
+
+          {/* Mobile: swipeable track with a peek of the next card */}
+          <div className="no-scrollbar snap-hubs -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-2.5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {PALAWAN_HUBS.map((hub) => {
+              const isActive = selectedHub === hub.id;
+              const count = spots.filter((s) => s.hub === hub.id).length;
+              return (
+                <motion.button
+                  key={hub.id}
+                  type="button"
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => {
+                    onSelectHub(hub.id);
+                    onSearchSubmit();
+                  }}
+                  aria-pressed={isActive}
+                  className={`min-h-[62px] min-w-[155px] shrink-0 rounded-xl border p-3 text-left transition-colors sm:min-h-0 sm:min-w-0 ${
+                    isActive
+                      ? 'border-white/25 bg-white/[0.14]'
+                      : 'border-white/10 bg-white/[0.04] hover:border-white/20 hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate font-display text-[12.5px] font-bold text-[#F8FAFC]">
+                      {hub.name}
+                    </span>
+                    <ArrowRight
+                      size={ICON_META}
+                      strokeWidth={ICON_STROKE}
+                      className="shrink-0 text-[#94A3B8]"
+                    />
+                  </span>
+                  <span className="mt-1 block truncate text-[11px] tabular-nums text-[#94A3B8]">
+                    {count} stops · {hub.center[0].toFixed(1)}° N
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Unified search & filter console */}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSearchSubmit();
+          }}
+          className="mt-4 rounded-2xl border border-white/10 bg-[#080E1C]/55 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:mt-5"
+        >
+          <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+            {/* Category chips */}
+            <div className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1 sm:flex-wrap sm:overflow-visible">
+              {CATEGORY_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeCategory === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onSelectCategory(active ? 'all' : tab.id)}
+                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[11.5px] font-semibold transition-colors sm:min-h-0 ${
+                      active
+                        ? 'bg-white/[0.16] text-[#F8FAFC]'
+                        : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    <Icon size={ICON_META} strokeWidth={ICON_STROKE} className="shrink-0" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {/* Dates */}
+              <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 max-sm:justify-between">
+                <Calendar
+                  size={ICON_META}
+                  strokeWidth={ICON_STROKE}
+                  className="shrink-0 text-[#94A3B8]"
+                />
+                <input
+                  type="date"
+                  value={tripSettings.startDate}
+                  onChange={(event) =>
+                    onUpdateTripSettings({ startDate: event.target.value })
+                  }
+                  aria-label="Trip start date"
+                  className="w-full cursor-pointer bg-transparent text-[11.5px] font-semibold tabular-nums text-[#F8FAFC] [color-scheme:dark] focus:outline-none sm:w-[104px]"
+                />
+                <span aria-hidden="true" className="text-[#475569]">
+                  –
+                </span>
+                <input
+                  type="date"
+                  value={tripSettings.endDate}
+                  min={tripSettings.startDate}
+                  onChange={(event) => onUpdateTripSettings({ endDate: event.target.value })}
+                  aria-label="Trip end date"
+                  className="w-full cursor-pointer bg-transparent text-[11.5px] font-semibold tabular-nums text-[#F8FAFC] [color-scheme:dark] focus:outline-none sm:w-[104px]"
+                />
+              </div>
+
+              {/* Travelers */}
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateTripSettings({
+                    adults: tripSettings.adults >= 6 ? 1 : tripSettings.adults + 1,
+                  })
+                }
+                title="Cycle party size"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-[11.5px] font-semibold tabular-nums text-[#F8FAFC] transition-colors hover:bg-white/[0.1] sm:min-h-0"
+              >
+                <Users
+                  size={ICON_META}
+                  strokeWidth={ICON_STROKE}
+                  className="shrink-0 text-[#94A3B8]"
+                />
+                {tripSettings.adults} Travelers
+              </button>
+
+              {/* Primary CTA */}
+              <button
+                type="submit"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-2 text-[12px] font-bold text-[#070C18] transition-colors hover:bg-[#F1F5F9] sm:min-h-0"
+              >
+                Explore Atlas
+                <ArrowRight size={ICON_ACTION} strokeWidth={ICON_STROKE} className="shrink-0" />
               </button>
             </div>
           </div>
+        </form>
 
-          {/* Bottom Frosted Glass Command Dock (Table-Stacked on Mobile, Single Row on XL) */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onSearchSubmit();
-            }}
-            className="relative z-10 spatial-glass rounded-[22px] p-3 border border-white/18 min-w-0"
-          >
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 min-w-0">
-              {/* Quick Category Buttons: 2x2 Grid on Mobile, Inline Row on SM+ */}
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 min-w-0">
-                {CATEGORY_QUICK_TABS.map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeCategory === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() =>
-                        onSelectCategory(activeCategory === tab.id ? 'all' : tab.id)
-                      }
-                      className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-[#0D9488] text-white shadow-xs'
-                          : 'bg-[#132B4D] hover:bg-[#193863] text-slate-200 border border-white/12'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Dates + Travelers + Primary Teal CTA */}
-              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 min-w-0">
-                <div className="grid grid-cols-2 sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs min-w-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <Calendar className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" />
-                    <input
-                      type="date"
-                      value={tripSettings.startDate}
-                      onChange={(e) => onUpdateTripSettings({ startDate: e.target.value })}
-                      className="w-full sm:w-[104px] bg-transparent text-[11px] font-semibold text-white [color-scheme:dark] focus:outline-none tabular-nums cursor-pointer min-w-0"
-                      aria-label="Trip start date"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="hidden sm:inline text-slate-400">–</span>
-                    <input
-                      type="date"
-                      value={tripSettings.endDate}
-                      min={tripSettings.startDate}
-                      onChange={(e) => onUpdateTripSettings({ endDate: e.target.value })}
-                      className="w-full sm:w-[104px] bg-transparent text-[11px] font-semibold text-white [color-scheme:dark] focus:outline-none tabular-nums cursor-pointer min-w-0"
-                      aria-label="Trip end date"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:flex items-center gap-2 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateTripSettings({
-                        adults: tripSettings.adults >= 6 ? 1 : tripSettings.adults + 1,
-                      })
-                    }
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#132B4D] hover:bg-[#193863] border border-white/12 text-xs font-semibold text-white whitespace-nowrap cursor-pointer tabular-nums"
-                  >
-                    <Users className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" />
-                    <span>{tripSettings.adults} Travelers</span>
-                  </button>
-
-                  <button
-                    type="submit"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <span>Explore Atlas</span>
-                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </form>
-        </motion.div>
+        <p className="sr-only">
+          Trip window {formatDate(tripSettings.startDate)} to {formatDate(tripSettings.endDate)} for{' '}
+          {tripSettings.adults} travelers.
+        </p>
       </div>
     </section>
   );

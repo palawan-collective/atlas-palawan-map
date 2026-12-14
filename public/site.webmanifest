@@ -1,0 +1,12 @@
+{
+  "name": "PALAWAN ESCAPE — Island Guide",
+  "short_name": "Palawan Escape",
+  "description": "Curated Palawan beaches, lagoons and verified stays with an offline-capable map and itinerary exports.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#071426",
+  "theme_color": "#071426",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

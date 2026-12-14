@@ -1,28 +1,18 @@
-import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useEffect, useState } from 'react';
 import {
   Bookmark,
   ChevronDown,
-  ChevronUp,
-  Clock,
-  Compass,
-  ExternalLink,
-  Film,
-  MapPin,
-  Maximize2,
-  Navigation,
+  LayoutGrid,
+  MapIcon,
+  Map as MapTabIcon,
   Search,
-  ShieldCheck,
-  Star,
-  Sun,
-  Wallet,
   X,
 } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
 import { Currency, FilterTab, HubId, PalawanSpot } from '../types/palawan';
-import { PalawanImage } from './PalawanImage';
-import { PalawanMap } from './PalawanMap';
-import { SpotActionLinks } from './SpotActionLinks';
+import { PalawanMapLazy } from './PalawanMapLazy';
+import { SpotCard } from './SpotCard';
+import { ICON_ACTION, ICON_META, ICON_STROKE, SECTION_LABEL } from './ui/glass';
 
 interface SpatialAtlasProps {
   spots: PalawanSpot[];
@@ -55,6 +45,14 @@ const QUICK_INTENTS = [
   { label: 'Under $170 Stays', query: 'under 170' },
 ];
 
+/** Browse groups: a hub's stops split by what they are, so no list runs long. */
+const GROUPS: { id: 'water' | 'stay' | 'food'; label: string; match: (s: PalawanSpot) => boolean }[] =
+  [
+    { id: 'water', label: 'Lagoons & beaches', match: (s) => s.category === 'lagoon' || s.category === 'beach' },
+    { id: 'stay', label: 'Places to stay', match: (s) => s.category === 'resort' || s.category === 'eco-lodge' },
+    { id: 'food', label: 'Food & guides', match: (s) => s.category === 'resort' && Boolean(s.priceUsd) },
+  ];
+
 export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
   spots,
   selectedHub,
@@ -70,45 +68,77 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
   onToggleItinerary,
   onOpenDetail,
 }) => {
-  const [expandedVerifyId, setExpandedVerifyId] = useState<string | null>(null);
   const activeHubInfo = PALAWAN_HUBS.find((h) => h.id === selectedHub);
 
-  const formatPrice = (usd?: number) => {
-    if (!usd) return null;
-    return currency === 'PHP'
-      ? `₱${Math.round(usd * 58).toLocaleString()} / nt`
-      : `$${usd.toLocaleString()} / nt`;
-  };
+  /**
+   * Paginate instead of dumping 25 cards into one column. Three at a time keeps
+   * the map in view on a phone; the window resets whenever the filters change.
+   */
+  const PAGE_SIZE = 3;
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  /**
+   * Phone console: Map (pins only), List (grouped, short) or Saved (the trip).
+   * Desktop ignores this and shows cards beside the map.
+   */
+  const [mobileView, setMobileView] = useState<'map' | 'list' | 'saved'>('map');
+  const [grouped, setGrouped] = useState(true);
+  useEffect(() => {
+    setVisible(PAGE_SIZE);
+  }, [selectedHub, activeCategory, searchQuery]);
+
+  // A spot focused from the map or another section must be visible even if it
+  // sits beyond the current page — grow the window to include it.
+  useEffect(() => {
+    if (!focusedSpotId) return;
+    const index = spots.findIndex((spot) => spot.id === focusedSpotId);
+    if (index >= 0) {
+      setVisible((count) => (index < count ? count : Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE));
+    }
+  }, [focusedSpotId, spots]);
+
+  const savedSpots = spots.filter((spot) => itineraryIds.has(spot.id));
+  const listSource =
+    mobileView === 'saved' ? savedSpots : mobileView === 'list' ? spots : spots;
+
+  const visibleSpots = listSource.slice(0, visible);
+  const remaining = Math.max(0, listSource.length - visibleSpots.length);
+
+  // Group the visible window so each list block stays 2–4 cards tall.
+  const groupedSections = GROUPS.map((group) => ({
+    ...group,
+    spots: visibleSpots.filter((spot) => group.match(spot)),
+  })).filter((group) => group.spots.length > 0);
 
   return (
-    <section id="atlas" className="no-print py-10 sm:py-14">
+    <section id="atlas" className="no-print py-8 sm:py-11">
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Atlas Command Header */}
         <div className="mb-7 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 min-w-0">
             <div className="min-w-0">
-              <div className="text-xs font-medium text-[#2DD4BF]">
-                Interactive Spatial Atlas · OpenFreeMap Street, Satellite &amp; Dark
+              <div className={`${SECTION_LABEL} flex items-center gap-1.5`}>
+                <MapIcon size={14} strokeWidth={ICON_STROKE} className="shrink-0 text-[#7DD3FC]" />
+                Interactive Spatial Atlas
               </div>
-              <h2 className="mt-1 font-display text-2xl sm:text-[34px] font-extrabold tracking-tight text-white leading-[1.1] [text-wrap:balance]">
+              <h2 className="mt-1.5 font-display text-[clamp(1.5rem,3vw,2.15rem)] font-extrabold leading-[1.08] tracking-tight text-[#F8FAFC] [text-wrap:balance]">
                 {activeHubInfo ? (
                   <>
                     Exploring{' '}
-                    <span className="font-editorial italic font-medium text-[#2DD4BF]">
+                    <span className="font-editorial font-medium italic text-[#E8EEF7]">
                       {activeHubInfo.name}
                     </span>
                   </>
                 ) : (
                   <>
                     Palawan{' '}
-                    <span className="font-editorial italic font-medium text-[#2DD4BF]">
+                    <span className="font-editorial font-medium italic text-[#E8EEF7]">
                       island-hopping
                     </span>{' '}
                     atlas.
                   </>
                 )}
               </h2>
-              <p className="mt-1.5 text-xs sm:text-sm text-slate-300 max-w-2xl">
+              <p className="mt-2 max-w-2xl text-[12.5px] leading-relaxed text-[#94A3B8] sm:text-[13px]">
                 {activeHubInfo
                   ? `${activeHubInfo.summary} (${activeHubInfo.accessTip})`
                   : 'Select any destination card for full media, GPS, direct booking, and social channels—or track pins live on the map.'}
@@ -118,35 +148,35 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
             {/* Search Input + Wrapped Quick Intents (No Horizontal Scroll) */}
             <div className="w-full lg:w-[410px] shrink-0 min-w-0">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search size={ICON_META} strokeWidth={ICON_STROKE} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => onSearchQueryChange(e.target.value)}
                   placeholder="Search spot, lagoon, stay, or 'under 170'..."
                   aria-label="Filter Palawan atlas spots"
-                  className="w-full pl-11 pr-10 py-3 rounded-full bg-[#0D1F38] border border-white/15 text-xs font-medium text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2DD4BF]/35 shadow-xs"
+                  className="w-full rounded-xl border border-white/10 bg-[#080E1C]/85 py-2.5 pl-10 pr-10 text-xs font-medium text-[#F8FAFC] placeholder:text-[#64748B] backdrop-blur-xl focus:outline-none focus:ring-2 focus:ring-white/25"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => onSearchQueryChange('')}
                     aria-label="Clear search query"
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] transition-colors hover:text-white"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] pl-1">
-                <span className="text-slate-400 shrink-0">Quick:</span>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-1 text-[11px]">
+                <span className="shrink-0 text-[#64748B]">Quick:</span>
                 {QUICK_INTENTS.map((intent) => (
                   <button
                     key={intent.label}
                     type="button"
                     onClick={() => onSearchQueryChange(intent.query)}
-                    className="text-slate-300 hover:text-[#2DD4BF] font-medium underline underline-offset-2 whitespace-nowrap cursor-pointer transition-colors"
+                    className="whitespace-nowrap font-medium text-[#94A3B8] underline underline-offset-2 transition-colors hover:text-white"
                   >
                     {intent.label}
                   </button>
@@ -161,10 +191,10 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectHub('all')}
-                className={`px-3.5 py-2 rounded-xl sm:rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer text-center ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer text-center ${
                   selectedHub === 'all'
-                    ? 'bg-[#0D9488] text-white'
-                    : 'bg-[#0D1F38] text-slate-300 hover:text-white border border-white/12'
+                    ? 'bg-white/[0.16] text-[#F8FAFC]'
+                    : 'border border-white/10 bg-white/[0.03] text-[#94A3B8] hover:border-white/20 hover:text-white'
                 }`}
               >
                 All Hubs
@@ -174,10 +204,10 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
                   key={hub.id}
                   type="button"
                   onClick={() => onSelectHub(hub.id)}
-                  className={`px-3.5 py-2 rounded-xl sm:rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer text-center ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer text-center ${
                     selectedHub === hub.id
-                      ? 'bg-[#0D9488] text-white'
-                      : 'bg-[#0D1F38] text-slate-300 hover:text-white border border-white/12'
+                      ? 'bg-white/[0.16] text-[#F8FAFC]'
+                      : 'border border-white/10 bg-white/[0.03] text-[#94A3B8] hover:border-white/20 hover:text-white'
                   }`}
                 >
                   {hub.name}
@@ -185,7 +215,7 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
               ))}
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 p-1.5 bg-[#0D1F38] rounded-2xl sm:rounded-full border border-white/12 min-w-0">
+            <div className="grid grid-cols-2 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 sm:flex sm:flex-wrap min-w-0">
               {CATEGORY_TABS.map((cat) => (
                 <button
                   key={cat.id}
@@ -193,285 +223,182 @@ export const SpatialAtlas: React.FC<SpatialAtlasProps> = ({
                   onClick={() => onSelectCategory(cat.id)}
                   className={`px-3 py-1.5 rounded-xl sm:rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer text-center ${
                     activeCategory === cat.id
-                      ? 'bg-[#0D9488] text-white'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'bg-white/[0.16] text-[#F8FAFC]'
+                      : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-white'
                   }`}
                 >
                   {cat.label}
                 </button>
               ))}
-              <span className="col-span-2 sm:col-span-1 text-center text-xs text-slate-300 tabular-nums px-2.5 py-1 whitespace-nowrap">
+              <span className="col-span-2 whitespace-nowrap px-2.5 py-1 text-center text-[11px] font-semibold tabular-nums text-[#94A3B8] sm:col-span-1">
                 {spots.length} {spots.length === 1 ? 'place' : 'places'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Split-Screen Spatial Atlas */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start min-w-0">
-          {/* Left 6 Columns: Uniform Table-Stacked Location Cards */}
-          <div className="lg:col-span-6 space-y-4 min-w-0">
-            {spots.length === 0 ? (
-              <div className="bg-[#0D1F38] rounded-[26px] border border-white/12 p-10 text-center spatial-card-depth">
-                <p className="font-display text-base font-bold text-white">
-                  No verified stops match your filter
-                </p>
-                <p className="text-xs text-slate-300 mt-1">
-                  Reset your hub, category, or search filter to explore all verified Palawan places.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectHub('all');
-                    onSelectCategory('all');
-                    onSearchQueryChange('');
-                  }}
-                  className="mt-4 px-5 py-2.5 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold cursor-pointer"
-                >
-                  Reset All Filters
-                </button>
-              </div>
-            ) : (
-              spots.map((spot) => {
-                const isFocused = focusedSpotId === spot.id;
-                const inTrip = itineraryIds.has(spot.id);
-                const nightlyRate = formatPrice(spot.priceUsd);
-                const isExpanded = expandedVerifyId === spot.id;
+        {/* Phone console: one decision at a time — map, grouped list, or saved */}
+        <div className="sticky top-[4.6rem] z-30 mb-4 flex items-center gap-1 rounded-xl border border-white/10 bg-[#080E1C]/90 p-1 backdrop-blur-xl shadow-[0_10px_30px_rgba(0,0,0,0.55)] lg:hidden">
+          {[
+            { id: 'map' as const, label: 'Map', Icon: MapTabIcon, count: spots.length },
+            { id: 'list' as const, label: 'List', Icon: LayoutGrid, count: spots.length },
+            { id: 'saved' as const, label: 'Saved', Icon: Bookmark, count: savedSpots.length },
+          ].map(({ id, label, Icon, count }) => {
+            const active = mobileView === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setMobileView(id);
+                  setVisible(PAGE_SIZE);
+                }}
+                aria-pressed={active}
+                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-white/[0.16] text-[#F8FAFC]'
+                    : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-white'
+                }`}
+              >
+                <Icon size={ICON_META} strokeWidth={ICON_STROKE} className="shrink-0" />
+                {label}
+                <span className="tabular-nums text-[10.5px] text-[#64748B]">{count}</span>
+              </button>
+            );
+          })}
+        </div>
 
-                return (
-                  <motion.article
-                    key={spot.id}
-                    layout="position"
-                    whileHover={{ y: -2 }}
-                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    onClick={() => onOpenDetail(spot)}
-                    className={`bg-[#0D1F38] rounded-[26px] p-4 border transition-shadow duration-200 group spatial-card-depth cursor-pointer min-w-0 overflow-hidden ${
-                      isFocused
-                        ? 'border-[#2DD4BF] ring-2 ring-[#2DD4BF]/25'
-                        : 'border-white/12'
-                    }`}
+        {/* Split-Screen Spatial Atlas. On phones the map comes first so pins are
+            tappable immediately; from lg the cards sit left of a sticky map. */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7 min-w-0">
+          {/* Card column: 1-up on phones, 2-up on tablets, 6/12 beside the map on desktop */}
+          <div
+            className={`order-2 min-w-0 lg:order-1 lg:col-span-6 ${
+              mobileView === 'map' ? 'hidden lg:block' : 'block'
+            }`}
+          >
+            {listSource.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
+                <p className="font-display text-base font-bold text-[#F8FAFC]">
+                  {mobileView === 'saved'
+                    ? 'No saved stops yet'
+                    : 'No verified stops match your filter'}
+                </p>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  {mobileView === 'saved'
+                    ? 'Bookmark a place from the map and it will appear here with your trip.'
+                    : 'Reset your hub, category, or search filter to explore all verified Palawan places.'}
+                </p>
+                {mobileView !== 'saved' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectHub('all');
+                      onSelectCategory('all');
+                      onSearchQueryChange('');
+                    }}
+                    className="mt-4 inline-flex min-h-[42px] items-center rounded-xl bg-white px-5 text-xs font-bold text-[#070C18] hover:bg-[#F1F5F9]"
                   >
-                    <div className="grid grid-cols-1 sm:grid-cols-[185px_1fr] gap-4 items-stretch min-w-0">
-                      {/* Photo Thumbnail + Top-Right Bookmark */}
-                      <div className="rounded-[18px] overflow-hidden aspect-[16/10] sm:aspect-auto sm:min-h-[168px] relative bg-[#132B4D]">
-                        <PalawanImage
-                          src={spot.imageUrl}
-                          alt={spot.name}
-                          theme={spot.category}
-                          className="w-full h-full group-hover:scale-[1.04] transition-transform duration-500 ease-out"
-                        />
-
-                        {spot.videoUrl && (
-                          <span className="absolute top-2.5 left-2.5 spatial-glass-dark text-white px-2 py-1 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 border border-white/15">
-                            <Film className="w-3 h-3 text-[#2DD4BF]" />
-                            <span>Video</span>
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleItinerary(spot);
-                          }}
-                          aria-label={inTrip ? `Remove ${spot.name}` : `Save ${spot.name}`}
-                          className={`absolute top-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer shadow-sm border ${
-                            inTrip
-                              ? 'bg-[#0D9488] border-[#2DD4BF] text-white'
-                              : 'spatial-glass-dark hover:bg-[#132B4D] border-white/25 text-white'
+                    Reset All Filters
+                  </button>
+                )}
+              </div>
+            ) : grouped ? (
+              <div className="space-y-5">
+                {groupedSections.map((section) => (
+                  <div key={section.id}>
+                    <div className="mb-2 flex items-baseline justify-between gap-2 px-0.5">
+                      <h3 className={SECTION_LABEL}>{section.label}</h3>
+                      <span className="text-[10.5px] tabular-nums text-[#64748B]">
+                        {section.spots.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                      {section.spots.map((spot, index) => (
+                        <div
+                          key={spot.id}
+                          className={`rounded-[22px] transition-shadow ${
+                            focusedSpotId === spot.id ? 'ring-2 ring-white/25' : ''
                           }`}
                         >
-                          <Bookmark className={`w-3.5 h-3.5 ${inTrip ? 'fill-current' : ''}`} />
-                        </button>
-                      </div>
-
-                      {/* Main Content */}
-                      <div className="flex flex-col justify-between min-w-0">
-                        <div className="min-w-0">
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300 min-w-0">
-                            <span className="truncate font-medium">
-                              {spot.hubName} · {spot.categoryLabel}
-                            </span>
-                            <span className="inline-flex items-center gap-1 tabular-nums font-semibold text-white shrink-0">
-                              <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                              {spot.rating.toFixed(1)}
-                              <span className="text-slate-400 font-normal">
-                                ({spot.reviewCount.toLocaleString()})
-                              </span>
-                            </span>
-                          </div>
-
-                          <h3 className="font-display text-base sm:text-[17px] font-bold text-white mt-1 leading-snug truncate">
-                            {spot.name}
-                          </h3>
-
-                          <div className="text-[11px] text-slate-300 flex items-center gap-1 mt-0.5 min-w-0">
-                            <MapPin className="w-3 h-3 text-[#2DD4BF] shrink-0" />
-                            <span className="truncate">{spot.locationLabel}</span>
-                          </div>
-
-                          <p className="text-xs text-slate-300 mt-2 leading-relaxed line-clamp-2">
-                            {spot.description}
-                          </p>
+                          <SpotCard
+                            spot={spot}
+                            currency={currency}
+                            inTrip={itineraryIds.has(spot.id)}
+                            onToggleItinerary={onToggleItinerary}
+                            onOpenDetail={onOpenDetail}
+                            onFocusSpot={onFocusSpot}
+                            index={index}
+                          />
                         </div>
-
-                        {/* Uniform 2x2 Table-Stacked Coastal Telemetry Grid */}
-                        <div className="mt-3 grid grid-cols-2 gap-1.5 min-w-0">
-                          <div className="rounded-xl bg-[#132B4D] border border-white/10 px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
-                            <Clock className="w-3 h-3 text-[#2DD4BF] shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-[9px] text-slate-400">Best Time</div>
-                              <div className="text-[11px] font-semibold text-white truncate">
-                                {spot.bestTime}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="rounded-xl bg-[#132B4D] border border-white/10 px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
-                            <Sun className="w-3 h-3 text-amber-300 shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-[9px] text-slate-400">Conditions</div>
-                              <div className="text-[11px] font-semibold text-white truncate">
-                                {spot.avgTemp || '29°C · Clear'}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="rounded-xl bg-[#132B4D] border border-white/10 px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
-                            <Compass className="w-3 h-3 text-sky-300 shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-[9px] text-slate-400">Duration</div>
-                              <div className="text-[11px] font-semibold text-white truncate">
-                                {spot.duration || spot.accessMode || 'Half-day'}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="rounded-xl bg-[#132B4D] border border-white/10 px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
-                            <Wallet className="w-3 h-3 text-emerald-300 shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-[9px] text-slate-400">Rate / Fee</div>
-                              <div className="text-[11px] font-semibold text-white tabular-nums truncate">
-                                {nightlyRate || spot.feeNote}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                      ))}
                     </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                {visibleSpots.map((spot, index) => (
+                  <div
+                    key={spot.id}
+                    className={`rounded-[22px] transition-shadow ${
+                      focusedSpotId === spot.id ? 'ring-2 ring-white/25' : ''
+                    }`}
+                  >
+                    <SpotCard
+                      spot={spot}
+                      currency={currency}
+                      inTrip={itineraryIds.has(spot.id)}
+                      onToggleItinerary={onToggleItinerary}
+                      onOpenDetail={onOpenDetail}
+                      onFocusSpot={onFocusSpot}
+                      index={index}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
-                    {/* Uniform Table-Stacked Website, Booking.com, Agoda, Airbnb + Facebook, Instagram, TikTok Strip */}
-                    <div className="mt-3.5 pt-3 border-t border-white/10 space-y-3 min-w-0">
-                      <SpotActionLinks
-                        bookingLinks={spot.bookingLinks}
-                        socialLinks={spot.socialLinks}
-                        variant="compact"
-                      />
+            {(listSource.length > PAGE_SIZE || grouped) && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <span className="text-[11px] tabular-nums text-[#64748B]">
+                  Showing {visibleSpots.length} of {listSource.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setGrouped((value) => !value)}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-[#94A3B8] transition-colors hover:bg-white/[0.1] hover:text-white"
+                >
+                  {grouped ? 'View as flat list' : 'Group by type'}
+                </button>
+              </div>
+            )}
 
-                      <div
-                        className="flex flex-wrap items-center justify-between gap-2 pt-0.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex flex-wrap items-center gap-3 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => onFocusSpot(spot.id)}
-                            className="inline-flex items-center gap-1 font-semibold text-slate-300 hover:text-[#2DD4BF] cursor-pointer whitespace-nowrap"
-                          >
-                            <Navigation className="w-3.5 h-3.5" />
-                            <span>View on map</span>
-                          </button>
-
-                          <span aria-hidden="true" className="text-slate-600">
-                            ·
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => setExpandedVerifyId(isExpanded ? null : spot.id)}
-                            className="inline-flex items-center gap-1 font-semibold text-emerald-300 hover:text-emerald-200 cursor-pointer whitespace-nowrap"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Provenance</span>
-                            {isExpanded ? (
-                              <ChevronUp className="w-3 h-3" />
-                            ) : (
-                              <ChevronDown className="w-3 h-3" />
-                            )}
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => onOpenDetail(spot)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Maximize2 className="w-3 h-3" />
-                          <span>Open Card</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Expandable Verification Record */}
-                    <AnimatePresence initial={false}>
-                      {isExpanded && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                          onClick={(e) => e.stopPropagation()}
-                          className="mt-3.5 pt-3.5 border border-white/12 bg-[#132B4D] rounded-2xl p-3.5 text-xs text-slate-200 space-y-2"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-semibold text-white">
-                              {spot.verification.registryKind}
-                            </span>
-                            <span className="font-mono-tech text-[11px] text-slate-300">
-                              Audited {spot.verification.lastChecked} · {spot.lat.toFixed(4)}°N,{' '}
-                              {spot.lng.toFixed(4)}°E
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                            <div>
-                              <span className="text-slate-400">Authority: </span>
-                              <span className="font-medium text-white">
-                                {spot.verification.authority}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-slate-400">Access: </span>
-                              <span className="font-medium text-white">
-                                {spot.accessMode || spot.verification.coordinateSource}
-                              </span>
-                            </div>
-                          </div>
-                          <p className="text-[11px] text-slate-300 leading-relaxed">
-                            {spot.verification.fieldNote}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-semibold">
-                            <a
-                              href={`https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lng}#map=15/${spot.lat}/${spot.lng}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#2DD4BF] hover:underline"
-                            >
-                              <span>Inspect on OpenStreetMap</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </motion.article>
-                );
-              })
+            {spots.length > 0 && remaining > 0 && (
+              <div className="flex flex-col items-center gap-2 pt-1 sm:col-span-2 lg:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setVisible((count) => count + PAGE_SIZE)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-[#F8FAFC] transition-colors hover:bg-white/[0.12]"
+                >
+                  Show {Math.min(PAGE_SIZE, remaining)} more stops
+                  <ChevronDown size={ICON_ACTION} strokeWidth={ICON_STROKE} />
+                </button>
+                <span className="text-[11px] tabular-nums text-[#64748B]">
+                  Showing {visibleSpots.length} of {spots.length}
+                </span>
+              </div>
             )}
           </div>
 
           {/* Right 6 Columns: Sticky Full-Height Open-Source Map */}
-          <div className="lg:col-span-6 lg:sticky lg:top-20 min-w-0" id="palawan-map-container">
-            <PalawanMap
+          <div
+            className={`order-1 min-w-0 lg:order-2 lg:col-span-6 lg:sticky lg:top-20 ${
+              mobileView === 'map' ? 'block' : 'hidden lg:block'
+            }`}
+            id="palawan-map-container"
+          >
+            <PalawanMapLazy
               spots={spots}
               selectedHub={selectedHub}
               focusedSpotId={focusedSpotId}

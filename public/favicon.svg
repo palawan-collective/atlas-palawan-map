@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Palawan Escape">
+  <rect width="64" height="64" rx="14" fill="#071426"/>
+  <circle cx="32" cy="26" r="11" fill="none" stroke="#2DD4BF" stroke-width="4"/>
+  <path d="M32 37v17" stroke="#2DD4BF" stroke-width="4" stroke-linecap="round"/>
+  <path d="M14 54h36" stroke="#0D9488" stroke-width="4" stroke-linecap="round"/>
+</svg>
