@@ -49,7 +49,64 @@ Cloudflare Pages). Two details matter:
   `VITE_BASE_PATH=/atlas-palawan-map/` at build time if you need an explicit prefix.
 - `public/` is served as-is; the MapLibre worker is copied into `dist/` by the build.
 
+## Hero imagery
+
+Hero photographs live in `public/media/` and are referenced through
+`HERO_IMAGES`, so they are served from the site's own origin.
+
+**The copy never sits directly on the photograph.** A full-bleed wash dark enough
+to carry body text also erases the image, so the editorial block (kicker,
+headline, subcopy) sits in its own glass panel while the photo keeps full colour
+beside and below it. Only two light fades remain: one under the sticky header and
+one where the plate meets the page.
+
+Filenames carry a `-v2` version suffix. Overwriting an image in place leaves
+browsers showing a cached copy at the same URL, which is exactly what made a
+correctly-deployed photo look unchanged. Every replacement gets a new name.
+Each hub has a 16:9 crop for tablet/desktop and a 4:5 crop for phones, so a
+portrait screen never receives a landscape sliver of sky. It previously
+pointed at a Wikimedia `Special:FilePath` URL, which fails when the CDN blocks the
+referrer and leaves the hero as a flat gradient. A regression test in
+`SiteChrome.test.tsx` asserts the rendered hero is a local `/media/` image and is
+never a `wikimedia` URL.
+
+## Responsive layout system
+
+The header, hero, curated grid and map share one breakpoint contract:
+
+| Region | Mobile (<640px) | Tablet (640–1023px) | Desktop (≥1024px) |
+| --- | --- | --- | --- |
+| Header | wordmark · currency · Admin icon · Trip · Menu | adds 4 nav links | full row |
+| Island hubs | horizontal snap track, next card peeking | 3-column grid | 4-column grid |
+| Curated cards | 1 column | 2 columns | 3 columns |
+| Spatial Atlas | cards above a stacked map | 2-column cards + map | cards beside a sticky map |
+
+Icons are Lucide only, at 16px (`ICON_META`) for metadata and chips and 18px
+(`ICON_ACTION`) for actions, all at a 1.75 stroke (`ICON_STROKE`). Monochrome
+brand SVGs in `BrandIcons.tsx` cover third-party platform marks that Lucide does
+not ship. No emoji is used in any label, badge, button or copy — a regression
+test in `SiteChrome.test.tsx` fails the build if one appears.
+
+### Browsing on a phone
+
+The atlas has a sticky `Map · List · Saved` console below the header. **Map** is the
+default and shows pins only; **List** shows a grouped, paginated view (Lagoons &
+beaches / Places to stay / Food & guides, three cards per page, with a "group by
+type" toggle); **Saved** lists the trip. From `lg` the console disappears and cards
+sit beside a sticky map. Every long list elsewhere (curated grid, registry stays)
+pages in small increments instead of rendering the whole catalog.
+
 ## Card & drawer interface
+
+All chrome comes from one token module, `src/components/ui/glass.ts`
+(`SURFACE`, `PANEL`, `TILE`, `SQUIRCLE`, `STAT_CHIP`, `CTA_CRIMSON`, `CTA_WHITE`,
+`CTA_GLASS`, `BADGE_GOLD`, `BADGE_GLASS`, `SECTION_LABEL`, `uniqueLabels`).
+Surfaces are `#090F1D`/85 with `backdrop-blur-xl`, a white/12 hairline border and a
+deep drop shadow plus an inset top highlight. Ivory `#F8FAFC` is body text, slate
+`#94A3B8` is metadata, gold `#F59E0B` is reserved for stars and curated badges, and
+conversion CTAs are crimson or solid white. Nothing non-interactive wears button
+chrome: highlights are check rows or stat chips, links are `rounded-xl` tiles, and
+socials are uniform 38px squircles.
 
 Every location uses one shared component, `SpotCard`, in four variants
 (`default`, `featured`, `compact`, `registry`), and one detail surface,
@@ -78,6 +135,11 @@ The Back Office (`Admin` in the navbar) can add, edit and delete any location an
 edit: name, hub, category, coordinates, description, highlights, amenities, price
 tier, curated badge, opening hours, insider tips, FAQs, traveler notes, gallery
 images, contact channels, arbitrary extra links, OTA links and rating provenance.
+
+The editor also renders a **live preview** built from the same `SpotCard` and
+`SpotDetailDrawer` the public site uses, so the admin view cannot drift from what
+travellers see. Duplicate tags are collapsed by `uniqueLabels`/`getKnowledgeList`,
+which compares on letters and digits only, so "Wi-Fi" and "wifi" count as one.
 Everything is saved to IndexedDB and reflected immediately in the cards, the map
 pins and the drawer — no reload required.
 
@@ -89,6 +151,7 @@ src/
 ├── components/             # presentational + interactive UI
 │   ├── PalawanMap.tsx      # imperative MapLibre lifecycle, pins, popups, fallback
 │   ├── PalawanMapLazy.tsx  # lazy boundary keeping MapLibre off the critical path
+│   ├── ui/glass.ts         # design tokens shared by every surface
 │   ├── SpotCard.tsx        # the single scannable card (4 variants)
 │   ├── SpotDetailDrawer.tsx# full detail slide-over / mobile sheet
 │   ├── LinkIcon.tsx        # Lucide + monochrome brand glyph resolver

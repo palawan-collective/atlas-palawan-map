@@ -8,6 +8,7 @@ import {
   describeHours,
   getAmenities,
   getCuratedBadge,
+  getKnowledgeList,
   getOpenStatus,
   getPriceTier,
   getPrimaryAction,
@@ -168,6 +169,33 @@ describe('badges and amenities', () => {
     const amenities = getAmenities(make({ amenities: undefined, accessMode: 'Boat', highlights: ['A', 'B', 'C'] }));
     expect(amenities.length).toBeLessThanOrEqual(3);
     expect(amenities[0]).toBe('Boat');
+  });
+});
+
+describe('duplicate suppression', () => {
+  it('never repeats an amenity, ignoring case and padding', () => {
+    const amenities = getAmenities(
+      make({ amenities: ['Pool', ' pool ', 'Wi-Fi', 'WIFI', 'Kayaks', 'Kitchen'], highlights: ['Pool'] })
+    );
+    expect(amenities).toEqual(['Pool', 'Wi-Fi', 'Kayaks']);
+  });
+
+  it('drops highlights that merely repeat an amenity in the drawer list', () => {
+    const knowledge = getKnowledgeList(
+      make({
+        amenities: ['Kayaks', 'Drinking water'],
+        highlights: ['Kayaks', 'drinking water', 'Cliff jumping'],
+      })
+    );
+    expect(knowledge).toEqual(['Kayaks', 'Drinking water', 'Cliff jumping']);
+  });
+
+  it('produces no duplicate strings for any catalog spot', () => {
+    PALAWAN_SPOTS.forEach((spot) => {
+      const knowledge = getKnowledgeList(spot);
+      const lowered = knowledge.map((item) => item.toLowerCase());
+      expect(new Set(lowered).size, `${spot.id} renders duplicate tags`).toBe(lowered.length);
+    });
   });
 });
 

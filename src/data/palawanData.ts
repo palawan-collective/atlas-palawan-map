@@ -3,7 +3,45 @@ import { PalawanHub, PalawanSpot } from '../types/palawan';
 const wikiImg = (filename: string, width = 1100) =>
   `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(filename)}?width=${width}`;
 
-export const HERO_IMAGE_URL = wikiImg('Big Lagoon at El Nido, Palawan, Philippines.jpg', 1600);
+/**
+ * Hero photography is served from /public so the most important visual on the
+ * site never depends on a third-party CDN, referrer policy, or the visitor's
+ * network. File names carry a version suffix: overwriting an image in place
+ * leaves browsers showing a cached copy, so every replacement gets a new name.
+ *
+ * Each island hub gets its own hero — the image changes because *where you are
+ * looking* changed, not at random. Alt text is descriptive, and every variant
+ * is pre-cropped for 16:9 (desktop) and 4:5 (phone).
+ */
+const media = (file: string) => `${import.meta.env.BASE_URL}media/${file}`;
+
+export interface HeroImage {
+  /** 16:9 crop for tablet and desktop. */
+  wide: string;
+  /** 4:5 portrait crop so phones never get a sliver of sky. */
+  tall: string;
+  alt: string;
+  /** object-position for the wide crop. */
+  focal: string;
+}
+
+export const HERO_IMAGES: Record<string, HeroImage> = {
+  default: {
+    wide: media('hero-el-nido-169-v2.jpg'),
+    tall: media('hero-el-nido-45-v2.jpg'),
+    alt: 'Tour boats anchored in a turquoise lagoon ringed by limestone karst at El Nido, Palawan',
+    focal: '50% 55%',
+  },
+  coron: {
+    wide: media('hero-coron-169-v2.jpg'),
+    tall: media('hero-coron-45-v2.jpg'),
+    alt: 'Aerial view of the clear turquoise lakes and limestone islands around Coron, Palawan',
+    focal: '50% 50%',
+  },
+};
+
+/** The hero used before a hub is chosen. */
+export const HERO_IMAGE_URL = HERO_IMAGES.default.wide;
 
 export const PALAWAN_HUBS: PalawanHub[] = [
   {

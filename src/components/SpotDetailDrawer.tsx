@@ -8,8 +8,9 @@ import {
   ChevronDown,
   Compass,
   Copy,
+  ArrowUpRight,
   Lightbulb,
-  MapPin,
+  Sparkles,
   Navigation,
   Pencil,
   Star,
@@ -24,13 +25,33 @@ import {
   collectContactLinks,
   collectSpotLinks,
   describeHours,
-  getAmenities,
   getCuratedBadge,
+  getKnowledgeList,
   getOpenStatus,
   getPrimaryAction,
   getPriceTier,
 } from '../utils/spotDisplay';
-import { LinkIcon } from './LinkIcon';
+import {
+  BADGE_GOLD,
+  BADGE_GLASS,
+  CTA_CRIMSON,
+  CTA_GLASS,
+  CTA_WHITE,
+  GOLD,
+  GOLD_FILL,
+  ICON_ACTION,
+  ICON_META,
+  ICON_STROKE,
+  PANEL,
+  PANEL_STRONG,
+  SECTION_LABEL,
+  SQUIRCLE,
+  SURFACE_MOBILE_SHEET,
+  TEXT_MUTED,
+  TEXT_PRIMARY,
+  TILE,
+} from './ui/glass';
+import { LinkIcon, LINK_KIND_LABEL } from './LinkIcon';
 import { PalawanImage } from './PalawanImage';
 
 interface SpotDetailDrawerProps {
@@ -49,7 +70,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode; icon?: React
   icon,
 }) => (
   <section className="space-y-2.5">
-    <h3 className="flex items-center gap-1.5 font-display text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400">
+    <h3 className={`flex items-center gap-1.5 ${SECTION_LABEL}`}>
       {icon}
       {title}
     </h3>
@@ -69,7 +90,7 @@ const GalleryImage: React.FC<{
     <button
       type="button"
       onClick={() => src && onOpen(src)}
-      className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#132B4D]"
+      className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-white/[0.04]"
       aria-label={`View photo: ${alt}`}
     >
       <PalawanImage src={src} alt={alt} className="h-full w-full" theme="beach" />
@@ -119,7 +140,7 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
       primary: getPrimaryAction(spot, collectSpotLinks(spot)),
       status: getOpenStatus(spot),
       tier: getPriceTier(spot),
-      amenities: getAmenities(spot),
+      knowledge: getKnowledgeList(spot),
       badge: getCuratedBadge(spot),
       hours: describeHours(spot.hours),
     };
@@ -163,7 +184,7 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: '100%', opacity: 0.9 }}
           transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-          className="relative z-10 flex h-[94dvh] w-full flex-col overflow-hidden rounded-t-[22px] border border-white/12 bg-[#0B1A2E]/95 shadow-[0_-20px_60px_-15px_rgba(2,7,15,0.9)] backdrop-blur-xl sm:h-full sm:max-w-[460px] sm:rounded-none sm:rounded-l-[22px] sm:border-y-0 sm:border-r-0"
+          className={`relative z-10 flex h-[94dvh] w-full flex-col overflow-hidden rounded-t-[22px] sm:h-full sm:max-w-[460px] sm:rounded-none sm:rounded-l-[22px] sm:border-y-0 sm:border-r-0 ${SURFACE_MOBILE_SHEET}`}
         >
           {/* Drag handle (mobile) */}
           <div className="flex shrink-0 justify-center pt-2 sm:hidden" aria-hidden="true">
@@ -173,7 +194,7 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
           {/* Header bar */}
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div className="min-w-0">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#2DD4BF]">
+              <p className={SECTION_LABEL}>
                 Details
               </p>
               <h2 className="truncate font-display text-sm font-bold text-white">{spot.name}</h2>
@@ -186,17 +207,17 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                   onEditSpot(spot);
                 }}
                 aria-label="Edit this location in the back office"
-                className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-slate-200 hover:bg-white/10"
+                className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
               >
-                <Pencil size={16} strokeWidth={1.75} />
+                <Pencil size={ICON_META} strokeWidth={ICON_STROKE} />
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close details"
-                className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-slate-200 hover:bg-white/10"
+                className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
               >
-                <X size={16} strokeWidth={1.75} />
+                <X size={ICON_ACTION} strokeWidth={ICON_STROKE} />
               </button>
             </div>
           </header>
@@ -212,14 +233,17 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                 eager
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1A2E] via-transparent to-[#02070F]/40" />
-              <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#071426]/85 px-2.5 py-1 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-300/30 backdrop-blur-sm">
-                <Star size={12} strokeWidth={1.75} className="fill-amber-300 text-amber-300" />
+              <span className={`absolute left-3 top-3 ${BADGE_GLASS}`}>
+                {spot.categoryLabel}
+              </span>
+              <span className={`absolute left-3 top-11 ${BADGE_GOLD}`}>
+                <Sparkles size={12} strokeWidth={2} className="shrink-0" />
                 {derived.badge}
               </span>
               {photoCount > 1 && (
-                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#071426]/85 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-sm">
-                  <Camera size={12} strokeWidth={1.75} />
-                  +{photoCount - 1} Photos
+                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md border border-white/15 bg-black/45 px-2 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-md">
+                  <Camera size={ICON_META - 2} strokeWidth={ICON_STROKE} />
+                  +{photoCount - 1} photos
                 </span>
               )}
             </div>
@@ -227,43 +251,42 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
             <div className="space-y-5 p-4 pb-6">
               {/* Title + rating + price tier */}
               <div>
-                <h2 className="font-display text-lg font-bold leading-tight text-white">
+                <h2 className={`font-display text-lg font-bold leading-tight ${TEXT_PRIMARY}`}>
                   {spot.name}
                 </h2>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-slate-300">
-                  <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-white">
-                    <Star size={13} strokeWidth={1.75} className="fill-amber-400 text-amber-400" />
-                    {spot.rating > 0 ? spot.rating.toFixed(1) : '—'}
+                <div className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] ${TEXT_MUTED}`}>
+                  <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                    <Star size={13} strokeWidth={1.75} className={GOLD_FILL} />
+                    <span className={GOLD}>{spot.rating > 0 ? spot.rating.toFixed(1) : '—'}</span>
                     {spot.verification.ratingsVerified && spot.reviewCount > 0 && (
-                      <span className="font-normal text-slate-400">
+                      <span className="font-normal text-[#64748B]">
                         ({formatCount(spot.reviewCount)})
                       </span>
                     )}
                   </span>
                   {derived.tier && (
                     <>
-                      <span className="text-slate-600">·</span>
-                      <span className="font-semibold text-emerald-300">{derived.tier}</span>
+                      <span className="text-[#334155]">·</span>
+                      <span className="font-semibold text-[#CBD5E1]">{derived.tier}</span>
                     </>
                   )}
-                  <span className="text-slate-600">·</span>
-                  <span>
-                    {spot.hubName} · {spot.categoryLabel}
-                  </span>
+                  <span className="text-[#334155]">·</span>
+                  <span>{spot.locationLabel}</span>
                 </div>
               </div>
 
-              {/* Gallery */}
+              {/* Gallery film strip: photos in authored order, tap to enlarge */}
               {gallery.length > 0 && (
-                <div className="grid grid-cols-3 gap-1.5">
-                  {gallery.slice(0, 6).map((image, index) => (
-                    <GalleryImage
-                      key={image.id}
-                      url={image.url}
-                      mediaKey={image.mediaKey}
-                      alt={image.alt || `${spot.name} photo ${index + 2}`}
-                      onOpen={setLightbox}
-                    />
+                <div className="no-scrollbar -mx-4 flex snap-x gap-1.5 overflow-x-auto px-4">
+                  {gallery.slice(0, 8).map((image, index) => (
+                    <div key={image.id} className="w-[104px] shrink-0 snap-start">
+                      <GalleryImage
+                        url={image.url}
+                        mediaKey={image.mediaKey}
+                        alt={image.alt || `${spot.name} photo ${index + 2}`}
+                        onOpen={setLightbox}
+                      />
+                    </div>
                   ))}
                 </div>
               )}
@@ -271,26 +294,25 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
               {/* Quick facts */}
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { icon: <Compass size={16} strokeWidth={1.75} />, label: 'Best Time', value: spot.bestTime },
-                  { icon: <Lightbulb size={16} strokeWidth={1.75} />, label: 'Weather', value: spot.avgTemp || 'Tropical' },
-                  { icon: <Navigation size={16} strokeWidth={1.75} />, label: 'Visit / Access', value: spot.duration || spot.accessMode || 'Half-day' },
-                  { icon: <Bookmark size={16} strokeWidth={1.75} />, label: 'Rate / Fee', value: nightly ?? spot.feeNote },
+                  { icon: <Compass size={ICON_META} strokeWidth={ICON_STROKE} />, label: 'Best Time', value: spot.bestTime },
+                  { icon: <Lightbulb size={ICON_META} strokeWidth={ICON_STROKE} />, label: 'Weather', value: spot.avgTemp || 'Tropical' },
+                  { icon: <Navigation size={ICON_META} strokeWidth={ICON_STROKE} />, label: 'Visit / Access', value: spot.duration || spot.accessMode || 'Half-day' },
+                  { icon: <Bookmark size={ICON_META} strokeWidth={ICON_STROKE} />, label: 'Rate / Fee', value: nightly ?? spot.feeNote },
                 ].map((fact) => (
-                  <div
-                    key={fact.label}
-                    className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2.5"
-                  >
-                    <span className="mt-0.5 shrink-0 text-[#2DD4BF]">{fact.icon}</span>
+                  <div key={fact.label} className={`flex items-start gap-2 p-2.5 ${PANEL}`}>
+                    <span className="mt-0.5 shrink-0 text-[#7DD3FC]">{fact.icon}</span>
                     <div className="min-w-0">
-                      <div className="text-[10px] text-slate-400">{fact.label}</div>
-                      <div className="truncate text-[11.5px] font-semibold text-white">{fact.value}</div>
+                      <div className="text-[10px] text-[#64748B]">{fact.label}</div>
+                      <div className="truncate text-[11.5px] font-semibold text-[#F8FAFC]">
+                        {fact.value}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
 
               {/* Status + hours */}
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-[11.5px]">
+              <div className={`px-3 py-2.5 text-[11.5px] ${PANEL}`}>
                 <button
                   type="button"
                   onClick={() => setHoursOpen((v) => !v)}
@@ -298,7 +320,7 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                   disabled={derived.hours.length === 0}
                   className="flex w-full items-center justify-between gap-2 text-left disabled:cursor-default"
                 >
-                  <span className="flex min-w-0 items-center gap-1.5 text-slate-200">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[#CBD5E1]">
                     <span
                       aria-hidden="true"
                       className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -326,7 +348,7 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.18 }}
-                      className="mt-2 space-y-1 overflow-hidden border-t border-white/10 pt-2 text-[11px] text-slate-300"
+                      className="mt-2 space-y-1 overflow-hidden border-t border-white/[0.06] pt-2 text-[11px] text-[#94A3B8]"
                     >
                       {derived.hours.map((row) => (
                         <li key={row.day} className="flex justify-between gap-3">
@@ -339,34 +361,50 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                 </AnimatePresence>
               </div>
 
-              {/* Curator note + insider tips */}
-              <Section title="Curator note">
-                <p className="text-[12.5px] leading-relaxed text-slate-200">{spot.description}</p>
-                {spot.insiderTips && spot.insiderTips.length > 0 && (
-                  <ul className="mt-1 space-y-1.5">
-                    {spot.insiderTips.map((tip) => (
-                      <li key={tip} className="flex items-start gap-1.5 text-[12px] text-slate-300">
-                        <Check size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[#2DD4BF]" />
-                        <span>{tip}</span>
+              {/* Curator note */}
+              <Section title="Curator's note">
+                <p
+                  className={`border-l-2 border-[#F59E0B]/60 px-3 py-2.5 text-[12.5px] italic leading-relaxed text-[#CBD5E1] ${PANEL}`}
+                >
+                  {spot.description}
+                </p>
+              </Section>
+
+              {/* Insider tips: icon-led rows with dividers, never pills */}
+              {spot.insiderTips && spot.insiderTips.length > 0 && (
+                <Section title="Insider tips">
+                  <ul className={`divide-y divide-white/[0.06] ${PANEL}`}>
+                    {Array.from(new Set(spot.insiderTips)).map((tip) => (
+                      <li key={tip} className="flex items-start gap-2 px-3 py-2">
+                        <Check
+                          size={14}
+                          strokeWidth={1.75}
+                          className="mt-0.5 shrink-0 text-[#7DD3FC]"
+                        />
+                        <span className="text-[11.5px] leading-relaxed text-[#CBD5E1]">{tip}</span>
                       </li>
                     ))}
                   </ul>
-                )}
-              </Section>
+                </Section>
+              )}
 
-              {/* Amenities */}
-              {derived.amenities.length > 0 && (
-                <Section title="Good to know" icon={<MapPin size={13} strokeWidth={1.75} />}>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[...derived.amenities, ...spot.highlights.slice(0, 4)].map((item) => (
-                      <span
-                        key={item}
-                        className="rounded-lg bg-white/[0.06] px-2 py-1 text-[11px] text-slate-200 ring-1 ring-inset ring-white/10"
-                      >
-                        {item}
-                      </span>
+              {/* Good to know: deduplicated two-column editorial checklist */}
+              {derived.knowledge.length > 0 && (
+                <Section title="Good to know">
+                  <ul
+                    className={`grid grid-cols-2 gap-x-3 divide-white/[0.06] [&>li]:border-t [&>li]:border-white/[0.06] ${PANEL} p-1`}
+                  >
+                    {derived.knowledge.map((item) => (
+                      <li key={item} className="flex items-start gap-1.5 px-2 py-1.5">
+                        <Check
+                          size={12}
+                          strokeWidth={2}
+                          className="mt-0.5 shrink-0 text-[#7DD3FC]"
+                        />
+                        <span className="text-[11px] leading-snug text-[#CBD5E1]">{item}</span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </Section>
               )}
 
@@ -375,10 +413,7 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                 <Section title={`Traveler reviews (${spot.reviews.length})`}>
                   <div className="space-y-2">
                     {spot.reviews.map((review) => (
-                      <div
-                        key={review.id}
-                        className="rounded-xl border border-white/10 bg-white/[0.04] p-3"
-                      >
+                      <div key={review.id} className={`p-3 ${PANEL}`}>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11.5px] font-semibold text-white">
                             {review.author}
@@ -386,8 +421,8 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                               <span className="ml-1 font-normal text-slate-400">· {review.role}</span>
                             )}
                           </span>
-                          <span className="inline-flex items-center gap-0.5 text-[11px] tabular-nums text-amber-300">
-                            <Star size={11} strokeWidth={1.75} className="fill-amber-300 text-amber-300" />
+                          <span className={`inline-flex items-center gap-0.5 text-[11px] tabular-nums ${GOLD}`}>
+                            <Star size={11} strokeWidth={1.75} className={GOLD_FILL} />
                             {review.rating}
                           </span>
                         </div>
@@ -401,7 +436,7 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
               {/* FAQs */}
               {spot.faqs && spot.faqs.length > 0 && (
                 <Section title="Good questions">
-                  <div className="divide-y divide-white/10 overflow-hidden rounded-xl border border-white/10">
+                  <div className={`divide-y divide-white/[0.06] overflow-hidden ${PANEL}`}>
                     {spot.faqs.map((faq) => (
                       <div key={faq.id}>
                         <button
@@ -428,30 +463,44 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                 </Section>
               )}
 
-              {/* Booking & links */}
+              {/* Booking: tactile platform tiles */}
               {derived.bookingLinks.length > 0 && (
                 <Section title="Direct booking & passes">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="grid grid-cols-2 gap-2.5">
                     {derived.bookingLinks.map((link) => (
                       <a
                         key={link.id}
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/[0.12]"
+                        className={TILE}
                       >
-                        <LinkIcon kind={link.kind} size={14} />
-                        {link.label}
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.08] text-white">
+                          <LinkIcon kind={link.kind} size={16} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-semibold text-white">
+                            {link.label}
+                          </span>
+                          <span className="block text-[10px] text-[#64748B]">
+                            {LINK_KIND_LABEL[link.kind]}
+                          </span>
+                        </span>
+                        <ArrowUpRight
+                          size={14}
+                          strokeWidth={1.75}
+                          className="shrink-0 text-[#64748B] transition-colors group-hover/tile:text-white"
+                        />
                       </a>
                     ))}
                   </div>
                 </Section>
               )}
 
-              {/* Contact & socials */}
+              {/* Contact & socials: uniform squircle icon buttons */}
               {derived.contactLinks.length > 0 && (
                 <Section title="Contact & socials">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {derived.contactLinks.map((link) => (
                       <a
                         key={link.id}
@@ -460,10 +509,10 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
                         rel="noopener noreferrer"
                         aria-label={link.label}
                         title={link.label}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/[0.12]"
+                        className={SQUIRCLE}
                       >
-                        <LinkIcon kind={link.kind} size={14} />
-                        <span className="max-w-[9rem] truncate">{link.label}</span>
+                        <LinkIcon kind={link.kind} size={16} />
+                        <span className="sr-only">{link.label}</span>
                       </a>
                     ))}
                   </div>
@@ -471,43 +520,49 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
               )}
 
               {/* Provenance */}
-              <Section title="Provenance">
-                <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] text-slate-300">
+              <Section title="Provenance & local info">
+                <div className={`p-3.5 ${PANEL_STRONG}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">
+                    <span className="text-[11.5px] font-semibold text-white">
                       {spot.verification.registryKind}
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyGps}
-                      className="inline-flex items-center gap-1 font-mono-tech text-[10.5px] tabular-nums text-slate-300 hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums text-[#94A3B8] transition-colors hover:bg-white/[0.06] hover:text-white"
+                      title="Copy coordinates"
                     >
                       {spot.lat.toFixed(4)}°N, {spot.lng.toFixed(4)}°E
                       {copied ? (
-                        <Check size={12} strokeWidth={1.75} className="text-emerald-300" />
+                        <Check size={12} strokeWidth={1.75} className="text-[#7DD3FC]" />
                       ) : (
                         <Copy size={12} strokeWidth={1.75} />
                       )}
                     </button>
                   </div>
-                  <p>
-                    <span className="text-slate-400">Authority: </span>
-                    {spot.verification.authority}
-                  </p>
-                  <p>
-                    <span className="text-slate-400">Coordinates: </span>
-                    {spot.verification.coordinateSource}
-                  </p>
-                  {spot.verification.fieldNote && (
-                    <p className="leading-relaxed">{spot.verification.fieldNote}</p>
-                  )}
+
+                  <dl className="mt-2 space-y-1 text-[11px] leading-relaxed text-[#CBD5E1]">
+                    <div>
+                      <dt className="inline text-[#64748B]">Authority: </dt>
+                      <dd className="inline">{spot.verification.authority}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline text-[#64748B]">Coordinates: </dt>
+                      <dd className="inline">{spot.verification.coordinateSource}</dd>
+                    </div>
+                    {spot.verification.fieldNote && (
+                      <div className="pt-0.5 text-[#94A3B8]">{spot.verification.fieldNote}</div>
+                    )}
+                  </dl>
+
                   <a
                     href={`https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lng}#map=15/${spot.lat}/${spot.lng}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-block font-semibold text-[#2DD4BF] hover:underline"
+                    className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#94A3B8] underline-offset-4 transition-colors hover:text-white hover:underline"
                   >
                     Inspect on OpenStreetMap
+                    <ArrowUpRight size={12} strokeWidth={1.75} />
                   </a>
                 </div>
               </Section>
@@ -515,34 +570,39 @@ export const SpotDetailDrawer: React.FC<SpotDetailDrawerProps> = ({
           </div>
 
           {/* Sticky footer CTA */}
-          <footer className="flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#0A192F]/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <footer className="flex shrink-0 items-center gap-2 border-t border-white/[0.08] bg-[#090F1D]/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
             <a
               href={derived.primary.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2DD4BF] px-3 text-xs font-bold text-[#04211F] hover:bg-[#5EEAD4]"
+              className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold ${CTA_CRIMSON}`}
             >
               <Compass size={18} strokeWidth={1.75} />
-              {derived.primary.label}
+              <span className="truncate">{derived.primary.label}</span>
             </a>
-            <button
-              type="button"
-              onClick={() => onFocusOnMap(spot)}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/[0.06] px-3 text-xs font-bold text-white hover:bg-white/[0.12]"
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lng}#map=15/${spot.lat}/${spot.lng}`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                event.preventDefault();
+                onFocusOnMap(spot);
+              }}
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold ${CTA_WHITE}`}
             >
               <Navigation size={18} strokeWidth={1.75} />
-              <span className="hidden sm:inline">Open in</span> Maps
-            </button>
+              Directions
+            </a>
             <button
               type="button"
               onClick={() => onToggleItinerary(spot)}
               aria-pressed={inTrip}
               aria-label={inTrip ? 'Remove from trip' : 'Save to trip'}
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-colors ${
                 inTrip
-                  ? 'border-[#2DD4BF] bg-[#0D9488] text-white'
-                  : 'border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.12]'
-              }`}
+                  ? 'border-white/30 bg-white/25 text-white'
+                  : 'border-white/10 bg-white/[0.05] text-white hover:bg-white/[0.12]'
+              } ${CTA_GLASS.replace('border border-white/10', '')}`}
             >
               <Bookmark size={18} strokeWidth={1.75} className={inTrip ? 'fill-current' : ''} />
             </button>

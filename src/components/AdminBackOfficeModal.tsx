@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Eye,
   Film,
   Image as ImageIcon,
   MapPin,
@@ -31,6 +32,8 @@ import {
   VerificationProvenance,
 } from '../types/palawan';
 import { LINK_KIND_LABEL } from './LinkIcon';
+import { SpotCard } from './SpotCard';
+import { SpotDetailDrawer } from './SpotDetailDrawer';
 import {
   MAX_MEDIA_BYTES,
   MAX_VIDEO_BYTES,
@@ -65,10 +68,11 @@ const LINK_KINDS = Object.keys(LINK_KIND_LABEL) as SpotLinkKind[];
 const uid = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 const inputClass =
-  'w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]';
+  'w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30';
 const selectClass = `${inputClass} [color-scheme:dark]`;
-const labelClass = 'block text-[11px] font-semibold text-slate-300 mb-1';
-const panelClass = 'bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-3';
+const labelClass = 'block text-[11px] font-semibold text-[#94A3B8] mb-1';
+const panelClass =
+  'bg-white/[0.035] rounded-xl p-4 border border-white/[0.07] space-y-3';
 
 /** Gallery thumbnail that resolves an IndexedDB media key when present. */
 const GalleryThumb: React.FC<{ media: SpotMedia; alt: string }> = ({ media, alt }) => {
@@ -152,6 +156,9 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [galleryUrlInput, setGalleryUrlInput] = useState('');
+  // Live preview uses the real card + drawer components the public site renders.
+  const [previewTab, setPreviewTab] = useState<'card' | 'drawer'>('card');
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -379,12 +386,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="w-full max-w-6xl h-[94vh] sm:h-[88vh] bg-[#071426] text-slate-50 rounded-t-[28px] sm:rounded-[28px] overflow-hidden flex flex-col shadow-2xl border border-white/15 min-w-0"
+        className="flex h-[94vh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-t-[24px] border border-white/10 bg-[#080E1C] text-[#F8FAFC] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] sm:h-[88vh] sm:rounded-[24px]"
       >
         {/* Top Back-Office Header */}
-        <header className="bg-[#0A192F] px-5 sm:px-6 py-4 border-b border-white/12 flex items-center justify-between gap-4 shrink-0">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] bg-[#080E1C]/85 px-5 py-4 backdrop-blur-xl sm:px-6">
           <div>
-            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#2DD4BF] font-semibold">
+            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#7DD3FC] font-semibold">
               Back Office · No Login Mode
             </div>
             <h2 className="font-display text-lg sm:text-xl font-extrabold text-white">
@@ -403,7 +410,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   )
                 );
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#132B4D] hover:bg-[#193863] border border-white/12 text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[#CBD5E1] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Reset to defaults</span>
@@ -412,7 +419,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
             <button
               type="button"
               onClick={startCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-slate-950 hover:bg-[#F1F5F9] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Location</span>
@@ -422,7 +429,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close Back Office"
-              className="w-9 h-9 rounded-full bg-[#132B4D] hover:bg-[#193863] border border-white/12 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -430,7 +437,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
         </header>
 
         {statusMessage && (
-          <div className="bg-[#0D9488] text-white px-6 py-2 text-xs font-semibold flex items-center gap-2 shrink-0">
+          <div className="bg-white/20 text-white px-6 py-2 text-xs font-semibold flex items-center gap-2 shrink-0">
             <Check className="w-4 h-4" />
             <span>{statusMessage}</span>
           </div>
@@ -440,20 +447,20 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
           {/* Catalog List Pane (hidden on mobile when editing a spot) */}
           <aside
-            className={`lg:col-span-5 bg-[#0D1F38] border-r border-white/12 flex flex-col min-h-0 ${
+            className={`lg:col-span-5 bg-white/[0.02] border-r border-white/[0.08] flex flex-col min-h-0 ${
               draft ? 'hidden lg:flex' : 'flex'
             }`}
           >
             <div className="p-4 border-b border-white/10 space-y-3 shrink-0">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search spots, hubs, or stays..."
                   data-autofocus
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-medium text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2DD4BF]/35"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-medium text-white placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-white/25"
                 />
               </div>
 
@@ -461,10 +468,10 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setHubFilter('all')}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                     hubFilter === 'all'
-                      ? 'bg-[#0D9488] text-white'
-                      : 'bg-[#132B4D] text-slate-300 border border-white/10 hover:text-white'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-white/[0.04] text-[#94A3B8] border border-white/10 hover:text-white'
                   }`}
                 >
                   All ({spots.length})
@@ -474,10 +481,10 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                     key={h.id}
                     type="button"
                     onClick={() => setHubFilter(h.id)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                       hubFilter === h.id
-                        ? 'bg-[#0D9488] text-white'
-                        : 'bg-[#132B4D] text-slate-300 border border-white/10 hover:text-white'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white/[0.04] text-[#94A3B8] border border-white/10 hover:text-white'
                     }`}
                   >
                     {h.name}
@@ -496,12 +503,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                     key={spot.id}
                     className={`rounded-2xl p-3 border transition-colors ${
                       isSelected
-                        ? 'border-[#2DD4BF] bg-[#132B4D]'
-                        : 'border-white/10 bg-[#0A192F]/80 hover:border-white/25'
+                        ? 'border-white/30 bg-white/[0.04]'
+                        : 'border-white/10 bg-white/[0.03] hover:border-white/25'
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-16 h-14 rounded-xl overflow-hidden shrink-0 bg-[#132B4D] relative">
+                      <div className="w-16 h-14 rounded-xl overflow-hidden shrink-0 bg-white/[0.04] relative">
                         <PalawanImage
                           src={spot.imageUrl}
                           alt={spot.name}
@@ -511,7 +518,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         {spot.videoUrl && (
                           <span
                             title="Includes video"
-                            className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-[#061224]/85 text-[#2DD4BF] flex items-center justify-center"
+                            className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-[#061224]/85 text-white flex items-center justify-center"
                           >
                             <Film className="w-2.5 h-2.5" />
                           </span>
@@ -519,13 +526,13 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold text-slate-300 truncate">
+                        <div className="text-[10px] font-semibold text-[#94A3B8] truncate">
                           {spot.hubName} · {spot.categoryLabel}
                         </div>
                         <div className="font-display text-xs font-bold text-white truncate mt-0.5">
                           {spot.name}
                         </div>
-                        <div className="font-mono-tech text-[10px] text-slate-400 tabular-nums mt-0.5">
+                        <div className="font-mono-tech text-[10px] text-[#64748B] tabular-nums mt-0.5">
                           {spot.lat.toFixed(4)}°N, {spot.lng.toFixed(4)}°E
                         </div>
                       </div>
@@ -535,7 +542,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           type="button"
                           onClick={() => startEdit(spot)}
                           aria-label={`Edit ${spot.name}`}
-                          className="p-2 rounded-xl bg-[#132B4D] hover:bg-[#193863] border border-white/10 text-slate-200 cursor-pointer"
+                          className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-[#CBD5E1] cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -557,7 +564,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                             type="button"
                             onClick={() => setConfirmDeleteId(spot.id)}
                             aria-label={`Delete ${spot.name}`}
-                            className="p-2 rounded-xl bg-[#132B4D] hover:bg-rose-500/20 border border-white/10 text-slate-300 hover:text-rose-300 cursor-pointer"
+                            className="p-2 rounded-xl bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 text-[#94A3B8] hover:text-rose-300 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -578,32 +585,87 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
           >
             {!draft ? (
               <div className="max-w-sm text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#0D1F38] border border-white/12 mx-auto flex items-center justify-center text-[#2DD4BF] shadow-xs">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#7DD3FC]">
                   <MapPin className="w-5 h-5" />
                 </div>
                 <h3 className="font-display text-base font-bold text-white">
                   Select a location to edit or add a new stop
                 </h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
                   Edit coordinates, descriptions, booking links, and upload replacement images or
                   videos directly from your device. Changes save automatically in your browser.
                 </p>
                 <button
                   type="button"
                   onClick={startCreate}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-slate-950 hover:bg-[#F1F5F9] text-xs font-bold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Create New Location</span>
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-5 max-w-2xl mx-auto">
+              <div className="max-w-2xl mx-auto space-y-5">
+                {/* ---------------------------------------------------------------
+                    Live preview — rendered with the exact public SpotCard and
+                    SpotDetailDrawer, so the editor can never drift from production.
+                ---------------------------------------------------------------- */}
+                <section
+                  aria-label="Live preview"
+                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#94A3B8]">
+                      <Eye className="w-3.5 h-3.5" />
+                      Live preview
+                    </div>
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-lg border border-white/10 bg-white/[0.04]">
+                      {(['card', 'drawer'] as const).map((tab) => (
+                        <button
+                          key={tab}
+                          type="button"
+                          onClick={() => setPreviewTab(tab)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
+                            previewTab === tab
+                              ? 'bg-white/20 text-white'
+                              : 'text-[#94A3B8] hover:text-white'
+                          }`}
+                        >
+                          {tab === 'card' ? 'Map card' : 'Detail drawer'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-3">
+                    {previewTab === 'card' ? (
+                      <div className="max-w-[290px]">
+                        <SpotCard
+                          spot={draft}
+                          currency="USD"
+                          inTrip={false}
+                          onToggleItinerary={() => {}}
+                          onOpenDetail={() => setDrawerOpen(true)}
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setDrawerOpen(true)}
+                        className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/[0.1] cursor-pointer"
+                      >
+                        Open the full detail drawer
+                      </button>
+                    )}
+                  </div>
+                </section>
+
+                <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setDraft(null)}
-                    className="lg:hidden inline-flex items-center gap-1 text-xs font-semibold text-slate-200 hover:text-white"
+                    className="lg:hidden inline-flex items-center gap-1 text-xs font-semibold text-[#CBD5E1] hover:text-white"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>Back to List</span>
@@ -614,7 +676,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   <button
                     type="submit"
                     disabled={mediaBusy}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-white text-slate-950 hover:bg-[#F1F5F9] text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{mediaBusy ? 'Reading Media...' : 'Save Changes'}</span>
@@ -622,7 +684,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                 </div>
 
                 {/* Device Media Upload Section (Image & Video) */}
-                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-4">
+                <div className="space-y-4 rounded-xl border border-white/[0.07] bg-white/[0.035] p-4">
                   <div className="text-xs font-bold text-white">
                     Media Gallery (Upload from Device or Paste URL)
                   </div>
@@ -630,7 +692,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Photo Control */}
                     <div className="space-y-2">
-                      <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#132B4D] border border-white/12">
+                      <div className="aspect-[16/10] rounded-xl overflow-hidden bg-white/[0.04] border border-white/10">
                         <PalawanImage
                           src={imageSrc}
                           alt={draft.name || 'Preview'}
@@ -652,7 +714,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         <button
                           type="button"
                           onClick={() => imageInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-slate-950 hover:bg-[#F1F5F9] text-[11px] font-bold cursor-pointer"
                         >
                           <Upload className="w-3 h-3" />
                           <span>Upload Photo</span>
@@ -663,14 +725,14 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                             onClick={() =>
                               setDraft({ ...draft, imageUrl: '', imageMediaKey: undefined })
                             }
-                            className="text-[11px] font-medium text-slate-300 hover:text-rose-300 cursor-pointer"
+                            className="text-[11px] font-medium text-[#94A3B8] hover:text-rose-300 cursor-pointer"
                           >
                             Clear
                           </button>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <ImageIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <ImageIcon className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                         <input
                           type="url"
                           value={
@@ -684,14 +746,14 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               ? 'Uploaded from device'
                               : 'Or paste image URL...'
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#132B4D] border border-white/12 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-[11px] text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
                         />
                       </div>
                     </div>
 
                     {/* Video Control */}
                     <div className="space-y-2">
-                      <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#061224] border border-white/12 flex items-center justify-center">
+                      <div className="aspect-[16/10] rounded-xl overflow-hidden bg-[#061224] border border-white/10 flex items-center justify-center">
                         {videoSrc ? (
                           <video
                             src={videoSrc}
@@ -700,7 +762,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="text-center text-slate-400 px-3">
+                          <div className="text-center text-[#64748B] px-3">
                             <Film className="w-6 h-6 mx-auto mb-1 opacity-75" />
                             <div className="text-[11px]">Optional location clip</div>
                           </div>
@@ -720,7 +782,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         <button
                           type="button"
                           onClick={() => videoInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-slate-950 hover:bg-[#F1F5F9] text-[11px] font-bold cursor-pointer"
                         >
                           <Upload className="w-3 h-3" />
                           <span>Upload Video</span>
@@ -738,7 +800,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <Film className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <Film className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                         <input
                           type="url"
                           value={
@@ -752,7 +814,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               ? 'Uploaded from device'
                               : 'Or paste MP4/WebM URL...'
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#132B4D] border border-white/12 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-[11px] text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
                         />
                       </div>
                     </div>
@@ -760,10 +822,10 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                 </div>
 
                 {/* Core Details */}
-                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-3">
+                <div className="space-y-3 rounded-xl border border-white/[0.07] bg-white/[0.035] p-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Location Name *
                       </label>
                       <input
@@ -772,12 +834,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         value={draft.name}
                         onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                         placeholder="e.g., Big Lagoon, Miniloc Island"
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Island Hub
                       </label>
                       <select
@@ -791,7 +853,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                             hubName: info.name,
                           });
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white [color-scheme:dark] focus:outline-none focus:border-[#2DD4BF]"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white [color-scheme:dark] focus:outline-none focus:border-white/30"
                       >
                         {PALAWAN_HUBS.map((h) => (
                           <option key={h.id} value={h.id}>
@@ -802,7 +864,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Category
                       </label>
                       <select
@@ -815,7 +877,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                             categoryLabel: CATEGORY_DEFAULTS[cat],
                           });
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white [color-scheme:dark] focus:outline-none focus:border-[#2DD4BF]"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white [color-scheme:dark] focus:outline-none focus:border-white/30"
                       >
                         <option value="lagoon">Hidden Lagoon</option>
                         <option value="beach">Beach</option>
@@ -825,7 +887,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Sub-location Label
                       </label>
                       <input
@@ -833,13 +895,13 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         value={draft.locationLabel}
                         onChange={(e) => setDraft({ ...draft, locationLabel: e.target.value })}
                         placeholder="e.g., Bacuit Bay, El Nido"
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Description
                     </label>
                     <textarea
@@ -847,27 +909,27 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       value={draft.description}
                       onChange={(e) => setDraft({ ...draft, description: e.target.value })}
                       placeholder="Concise editorial summary of this beach, lagoon, or accommodation..."
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Highlights (comma separated)
                     </label>
                     <input
                       type="text"
                       value={highlightsText}
                       onChange={(e) => setHighlightsText(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white focus:outline-none focus:border-[#2DD4BF]"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white focus:outline-none focus:border-white/30"
                     />
                   </div>
                 </div>
 
                 {/* Coordinates, Fees & Timing */}
-                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="bg-white/[0.035] rounded-2xl p-4 border border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Latitude (°N)
                     </label>
                     <input
@@ -875,12 +937,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       step="0.0001"
                       value={draft.lat}
                       onChange={(e) => setDraft({ ...draft, lat: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white [color-scheme:dark]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Longitude (°E)
                     </label>
                     <input
@@ -888,12 +950,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       step="0.0001"
                       value={draft.lng}
                       onChange={(e) => setDraft({ ...draft, lng: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white [color-scheme:dark]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Rating (1–5)
                     </label>
                     <input
@@ -903,36 +965,36 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       max={5}
                       value={draft.rating}
                       onChange={(e) => setDraft({ ...draft, rating: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white [color-scheme:dark]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Best Window
                     </label>
                     <input
                       type="text"
                       value={draft.bestTime}
                       onChange={(e) => setDraft({ ...draft, bestTime: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Fee / Rate Note
                     </label>
                     <input
                       type="text"
                       value={draft.feeNote}
                       onChange={(e) => setDraft({ ...draft, feeNote: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Nightly USD (Stays)
                     </label>
                     <input
@@ -946,12 +1008,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         })
                       }
                       placeholder="Optional"
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white placeholder:text-slate-400 [color-scheme:dark]"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white placeholder:text-[#64748B] [color-scheme:dark]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Conditions / Temp
                     </label>
                     <input
@@ -959,12 +1021,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       value={draft.avgTemp ?? ''}
                       onChange={(e) => setDraft({ ...draft, avgTemp: e.target.value })}
                       placeholder="e.g., 28°C · Clear"
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Visit Duration
                     </label>
                     <input
@@ -972,12 +1034,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       value={draft.duration ?? ''}
                       onChange={(e) => setDraft({ ...draft, duration: e.target.value })}
                       placeholder="e.g., 2–3 hrs"
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Access Mode
                     </label>
                     <input
@@ -985,7 +1047,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       value={draft.accessMode ?? ''}
                       onChange={(e) => setDraft({ ...draft, accessMode: e.target.value })}
                       placeholder="e.g., Kayak / Boat"
-                      className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                     />
                   </div>
                 </div>
@@ -1090,7 +1152,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#CBD5E1] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(draft.hours)}
@@ -1110,7 +1172,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               : undefined,
                           })
                         }
-                        className="rounded border-white/25 accent-[#0D9488]"
+                        className="rounded border-white/25 accent-white"
                       />
                       <span>Publish opening hours (drives the live open/closed badge)</span>
                     </label>
@@ -1118,7 +1180,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((day) => (
                           <div key={day} className="flex items-center gap-1.5">
-                            <span className="w-9 shrink-0 text-[10px] uppercase text-slate-400">
+                            <span className="w-9 shrink-0 text-[10px] uppercase text-[#64748B]">
                               {day}
                             </span>
                             <input
@@ -1218,19 +1280,19 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/10 hover:bg-white/[0.12]"
                     >
                       <Plus className="w-3 h-3" />
                       <span>Add link</span>
                     </button>
                   </div>
-                  <p className="text-[10px] leading-relaxed text-slate-400">
+                  <p className="text-[10px] leading-relaxed text-[#64748B]">
                     Any platform, anytime — Klook, GetYourGuide, YouTube, a WhatsApp group, a tour
                     operator. These appear on the card icon bar and in the detail drawer.
                   </p>
 
                   {(draft.extraLinks ?? []).length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-white/15 px-3 py-2 text-[11px] text-slate-400">
+                    <p className="rounded-xl border border-dashed border-white/15 px-3 py-2 text-[11px] text-[#64748B]">
                       No extra links yet.
                     </p>
                   ) : (
@@ -1238,7 +1300,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       {(draft.extraLinks ?? []).map((link, index) => (
                         <div
                           key={link.id}
-                          className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto_auto] gap-2 rounded-xl border border-white/10 bg-[#132B4D]/60 p-2"
+                          className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto_auto] gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-2"
                         >
                           <input
                             type="text"
@@ -1289,7 +1351,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                                 extraLinks: (draft.extraLinks ?? []).filter((l) => l.id !== link.id),
                               })
                             }
-                            className="grid h-9 w-9 place-items-center rounded-xl border border-white/12 text-slate-300 hover:text-rose-300"
+                            className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 text-[#94A3B8] hover:text-rose-300"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1317,7 +1379,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         };
                         input.click();
                       }}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/10 hover:bg-white/[0.12]"
                     >
                       <Upload className="w-3 h-3" />
                       <span>Upload</span>
@@ -1345,7 +1407,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         });
                         setGalleryUrlInput('');
                       }}
-                      className="shrink-0 rounded-xl bg-[#0D9488] px-3 text-[11px] font-semibold text-white"
+                      className="shrink-0 rounded-xl bg-white px-3 text-[11px] font-bold text-slate-950"
                     >
                       Add
                     </button>
@@ -1356,7 +1418,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       {(draft.gallery ?? []).map((image: SpotMedia) => (
                         <div
                           key={image.id}
-                          className="relative aspect-[4/3] overflow-hidden rounded-lg border border-white/12 bg-[#132B4D]"
+                          className="relative aspect-[4/3] overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]"
                         >
                           <GalleryThumb media={image} alt={draft.name} />
                           <button
@@ -1368,7 +1430,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                                 gallery: (draft.gallery ?? []).filter((g) => g.id !== image.id),
                               })
                             }
-                            className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-[#071426]/85 text-white hover:text-rose-300"
+                            className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-[#070C18]/85 text-white hover:text-rose-300"
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -1390,14 +1452,14 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           faqs: [...(draft.faqs ?? []), { id: uid('faq'), question: '', answer: '' }],
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/10 hover:bg-white/[0.12]"
                     >
                       <Plus className="w-3 h-3" />
                       <span>Add FAQ</span>
                     </button>
                   </div>
                   {(draft.faqs ?? []).map((faq: SpotFaq, index) => (
-                    <div key={faq.id} className="space-y-2 rounded-xl border border-white/10 bg-[#132B4D]/60 p-2">
+                    <div key={faq.id} className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-2">
                       <div className="flex gap-2">
                         <input
                           type="text"
@@ -1420,7 +1482,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               faqs: (draft.faqs ?? []).filter((f) => f.id !== faq.id),
                             })
                           }
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/12 text-slate-300 hover:text-rose-300"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/10 text-[#94A3B8] hover:text-rose-300"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1458,14 +1520,14 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           ],
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/10 hover:bg-white/[0.12]"
                     >
                       <Plus className="w-3 h-3" />
                       <span>Add note</span>
                     </button>
                   </div>
                   {(draft.reviews ?? []).map((review: SpotReview, index) => (
-                    <div key={review.id} className="space-y-2 rounded-xl border border-white/10 bg-[#132B4D]/60 p-2">
+                    <div key={review.id} className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-2">
                       <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto_auto] gap-2">
                         <input
                           type="text"
@@ -1514,7 +1576,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               reviews: (draft.reviews ?? []).filter((r) => r.id !== review.id),
                             })
                           }
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/12 text-slate-300 hover:text-rose-300"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/10 text-[#94A3B8] hover:text-rose-300"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1536,13 +1598,13 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                 </div>
 
                 {/* Booking Links &amp; Verification Provenance */}
-                <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-3">
+                <div className="space-y-3 rounded-xl border border-white/[0.07] bg-white/[0.035] p-4">
                   <div className="text-xs font-bold text-white">
                     Booking Links &amp; Verification Provenance
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Official Website URL
                       </label>
                       <input
@@ -1555,11 +1617,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="https://..."
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Booking.com URL
                       </label>
                       <input
@@ -1572,11 +1634,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="https://www.booking.com/..."
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Agoda URL
                       </label>
                       <input
@@ -1589,11 +1651,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="https://www.agoda.com/..."
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Airbnb URL
                       </label>
                       <input
@@ -1606,11 +1668,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="https://www.airbnb.com/..."
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Facebook URL
                       </label>
                       <input
@@ -1623,11 +1685,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="https://www.facebook.com/..."
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Instagram URL
                       </label>
                       <input
@@ -1640,11 +1702,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="https://www.instagram.com/..."
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         TikTok URL
                       </label>
                       <input
@@ -1657,11 +1719,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="https://www.tiktok.com/..."
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Verification Authority
                       </label>
                       <input
@@ -1673,11 +1735,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                             verification: { ...draft.verification, authority: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Registry Type
                       </label>
                       <select
@@ -1691,7 +1753,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                             },
                           })
                         }
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white [color-scheme:dark]"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white [color-scheme:dark]"
                       >
                         <option value="Municipal Tourism LGU">Municipal Tourism LGU</option>
                         <option value="DOT-Accredited Stay">DOT-Accredited Stay</option>
@@ -1700,7 +1762,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Rating Source
                       </label>
                       <input
@@ -1716,11 +1778,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                           })
                         }
                         placeholder="e.g. Google Maps, 2026-11 snapshot"
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Reviews (count)
                       </label>
                       <input
@@ -1730,24 +1792,24 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         onChange={(e) =>
                           setDraft({ ...draft, reviewCount: Number(e.target.value) })
                         }
-                        className="w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs font-mono-tech text-white [color-scheme:dark]"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white [color-scheme:dark]"
                       />
                     </div>
                     <div className="flex items-end pb-1.5">
-                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#CBD5E1] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={Boolean(draft.featuredInOffers)}
                           onChange={(e) =>
                             setDraft({ ...draft, featuredInOffers: e.target.checked })
                           }
-                          className="rounded border-white/25 accent-[#0D9488]"
+                          className="rounded border-white/25 accent-white"
                         />
                         <span>Feature in highlights</span>
                       </label>
                     </div>
                     <div className="flex items-end pb-1.5">
-                      <label className="inline-flex items-start gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                      <label className="inline-flex items-start gap-2 text-xs font-semibold text-[#CBD5E1] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={draft.verification.ratingsVerified === true}
@@ -1761,11 +1823,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               },
                             })
                           }
-                          className="mt-0.5 rounded border-white/25 accent-[#0D9488] disabled:opacity-40"
+                          className="mt-0.5 rounded border-white/25 accent-white disabled:opacity-40"
                         />
                         <span>
                           Rating checked against this source
-                          <span className="block font-normal text-[10px] text-slate-400">
+                          <span className="block font-normal text-[10px] text-[#64748B]">
                             Required before the score is published to JSON-LD / GeoJSON.
                           </span>
                         </span>
@@ -1773,10 +1835,27 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                     </div>
                   </div>
                 </div>
-              </form>
+                </form>
+              </div>
             )}
           </section>
         </div>
+
+        {/* Live-preview drawer: the exact component used on the public site. */}
+        {previewTab !== 'card' || drawerOpen ? (
+          <SpotDetailDrawer
+            spot={drawerOpen ? draft : null}
+            currency="USD"
+            inTrip={false}
+            onClose={() => {
+              setDrawerOpen(false);
+              setPreviewTab('card');
+            }}
+            onToggleItinerary={() => {}}
+            onFocusOnMap={() => {}}
+            onEditSpot={() => setDrawerOpen(false)}
+          />
+        ) : null}
       </div>
     </div>
   );

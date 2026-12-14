@@ -238,11 +238,17 @@ export function getPrimaryAction(spot: PalawanSpot, links: SpotLink[]): {
   kind: 'directions' | 'book';
   external: boolean;
 } {
-  if (isStay(spot)) {
-    const bookable = links.find((l) => l.kind === 'booking') ?? links.find((l) => l.kind === 'website');
-    if (bookable) {
-      return { label: 'Book now', url: bookable.url, kind: 'book', external: true };
-    }
+  // Any booking platform link wins — stays book rooms, tours book boats.
+  const bookable =
+    links.find((l) => l.kind === 'booking') ??
+    (isStay(spot) ? links.find((l) => l.kind === 'website') : undefined);
+  if (bookable) {
+    return {
+      label: isStay(spot) ? 'Book now' : 'Book Tour / Boat',
+      url: bookable.url,
+      kind: 'book',
+      external: true,
+    };
   }
   return {
     label: 'Directions',
@@ -263,10 +269,39 @@ export function getCuratedBadge(spot: PalawanSpot): CuratedBadge {
   return 'Local Favourite';
 }
 
-export const getAmenities = (spot: PalawanSpot): string[] => {
-  if (spot.amenities?.length) return spot.amenities.slice(0, 4);
-  const derived: string[] = [];
-  if (spot.accessMode) derived.push(spot.accessMode);
-  derived.push(...spot.highlights.slice(0, 2));
-  return derived.slice(0, 3);
+const dedupe = (values: (string | undefined)[]): string[] => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    const label = value?.trim();
+    if (!label) continue;
+    // Compare on letters/digits only so "Wi-Fi", "wifi" and "Wi Fi" collapse.
+    const key = label.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+  }
+  return out;
 };
+
+/**
+ * Amenities for the card's stat chips. Always de-duplicated, and falls back to
+ * access mode + highlights only when the record has no explicit amenities.
+ */
+export const getAmenities = (spot: PalawanSpot): string[] => {
+  const source = spot.amenities?.length
+    ? spot.amenities
+    : dedupe([spot.accessMode, ...spot.highlights.slice(0, 2)]);
+  return dedupe(source).slice(0, 3);
+};
+
+/**
+ * The drawer's "Good to know" list: amenities first, then any highlights that
+ * add new information. Never renders the same string twice.
+ */
+export const getKnowledgeList = (spot: PalawanSpot): string[] =>
+  dedupe([...(spot.amenities ?? []), ...spot.highlights]).slice(0, 8);
+
+/** Amenities exactly as authored (no fallback), de-duplicated. */
+export const getDeclaredAmenities = (spot: PalawanSpot): string[] =>
+  dedupe(spot.amenities ?? []);

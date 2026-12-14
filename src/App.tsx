@@ -273,10 +273,10 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#071426] text-slate-50">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#070C18] text-[#F8FAFC]">
         <a
           href="#atlas"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#0D9488] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[#070C18]"
         >
           Skip to the map
         </a>
@@ -318,7 +318,6 @@ export default function App() {
             tripSettings={tripSettings}
             onUpdateTripSettings={(patch) => setTripSettings((prev) => ({ ...prev, ...patch }))}
             onSearchSubmit={scrollToAtlas}
-            onOpenDetail={(spot) => setDetailSpotId(spot.id)}
           />
 
           <HighlightsBento
@@ -360,11 +359,12 @@ export default function App() {
         </main>
 
         {/* Quiet Editorial Footer */}
-        <footer className="no-print border-t border-white/10 bg-[#0A192F] py-8">
-          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-300">
+        <footer className="no-print border-t border-white/10 bg-[#080E1C]/85 py-8 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-[1380px] flex-col items-start justify-between gap-4 px-4 text-xs text-[#94A3B8] sm:flex-row sm:items-center sm:px-6 lg:px-8">
             <div>
-              <span className="font-display font-bold text-white">PALAWAN ESCAPE</span>
-              <span className="mx-2 text-slate-500">·</span>
+              <span className="font-display text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#F8FAFC]">Palawan</span>
+              <span className="ml-1 font-editorial text-[13px] font-medium italic text-[#CBD5E1]">Escape</span>
+              <span className="mx-2 text-[#475569]">·</span>
               <span>
                 Puerto Princesa, Port Barton, El Nido &amp; Coron · OpenStreetMap &amp; Schema.org
                 data export
@@ -375,14 +375,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleOpenAdmin(null)}
-                className="font-semibold text-white hover:text-[#2DD4BF] underline underline-offset-2 cursor-pointer"
+                className="font-semibold text-[#CBD5E1] underline-offset-4 transition-colors hover:text-white hover:underline"
               >
                 Open Back Office ({spots.length})
               </button>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                className="font-semibold text-[#2DD4BF] hover:text-teal-200 cursor-pointer"
+                className="font-semibold text-[#CBD5E1] underline-offset-4 transition-colors hover:text-white hover:underline"
               >
                 Open Offline Itinerary Export ({itineraryItems.length})
               </button>

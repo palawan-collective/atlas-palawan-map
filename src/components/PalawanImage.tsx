@@ -7,6 +7,8 @@ interface PalawanImageProps {
   theme?: SpotCategory;
   className?: string;
   eager?: boolean;
+  /** CSS object-position, e.g. '50% 62%'. Lets a tall crop skip the sky. */
+  focalPoint?: string;
 }
 
 const THEME_PALETTES: Record<SpotCategory, { bg1: string; bg2: string; water: string; cliff: string; accent: string }> = {
@@ -46,6 +48,7 @@ export const PalawanImage: React.FC<PalawanImageProps> = ({
   theme = 'lagoon',
   className = '',
   eager = false,
+  focalPoint = '50% 50%',
 }) => {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -117,6 +120,7 @@ export const PalawanImage: React.FC<PalawanImageProps> = ({
         loading={eager ? 'eager' : 'lazy'}
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
+        style={{ objectPosition: focalPoint }}
         className={`w-full h-full object-cover transition-opacity duration-300 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}

@@ -34,7 +34,8 @@ describe('SpotCard', () => {
     const html = spot ? document.body.innerHTML : '';
     expect(html).toContain('aspect-[16/10]');
     expect(html).toContain('line-clamp-2');
-    expect(html).toContain('bg-[#0A192F]/92');
+    expect(html).toContain('bg-[#090F1D]/85');
+    expect(html).toContain('backdrop-blur-xl');
   });
 
   it('marks the save button pressed when already in the trip', async () => {
@@ -66,10 +67,34 @@ describe('SpotDetailDrawer', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeTruthy();
-    expect(screen.getByText('Curator note')).toBeTruthy();
-    expect(screen.getByText('Provenance')).toBeTruthy();
+    expect(screen.getByText("Curator's note")).toBeTruthy();
+    expect(screen.getByText('Provenance & local info')).toBeTruthy();
     // Insider tips from the enrichment pass.
     expect(screen.getAllByText(/early morning to beat the wind|drinking water/i).length).toBeGreaterThan(0);
+  });
+
+  it('renders duplicate amenities and highlights only once', async () => {
+    const duplicated: PalawanSpot = {
+      ...spot,
+      amenities: ['Kayaks', 'kayaks', 'Drinking water'],
+      highlights: ['Kayaks', 'Cliff jumping', 'drinking water'],
+    };
+    await act(async () => {
+      render(
+        <SpotDetailDrawer
+          spot={duplicated}
+          currency="USD"
+          inTrip={false}
+          onClose={noop}
+          onToggleItinerary={noop}
+          onFocusOnMap={noop}
+          onEditSpot={noop}
+        />
+      );
+    });
+    expect(screen.getAllByText('Kayaks')).toHaveLength(1);
+    expect(screen.getAllByText('Drinking water')).toHaveLength(1);
+    expect(screen.getByText('Cliff jumping')).toBeTruthy();
   });
 
   it('closes on Escape', async () => {
