@@ -2,13 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Code2, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
 import { Currency, PalawanSpot } from '../types/palawan';
-import { formatNightlyRate } from '../utils/currency';
 import {
   buildGeoJsonFeatureCollection,
   buildSchemaOrgGraph,
   downloadGeoJson,
 } from '../utils/offlineExports';
-import { SpotActionLinks } from './SpotActionLinks';
+import { SpotCard } from './SpotCard';
 
 interface AgentRegistryPanelProps {
   spots: PalawanSpot[];
@@ -191,49 +190,21 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {stayBusinesses.map((stay) => (
-                      <div
+                      <SpotCard
                         key={stay.id}
-                        className="rounded-2xl bg-[#132B4D]/75 border border-white/10 p-4 flex flex-col justify-between gap-3"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                            <span>{stay.hubName}</span>
-                            <span className="text-emerald-400 font-medium">
-                              {stay.verification.registryKind}
-                            </span>
-                          </div>
-                          <div className="font-display text-sm font-bold text-white mt-1">
-                            {stay.name}
-                          </div>
-                          <div className="text-[11px] text-slate-300 mt-1">
-                            {stay.verification.authority}
-                          </div>
-                        </div>
-
-                        <div className="pt-2.5 border-t border-white/10 space-y-2.5 text-[11px]">
-                          <SpotActionLinks
-                            bookingLinks={stay.bookingLinks}
-                            socialLinks={stay.socialLinks}
-                            variant="dark"
-                          />
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onFocusSpot(stay.id);
-                                const el = document.getElementById('palawan-map-container');
-                                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                              }}
-                              className="font-semibold text-emerald-300 hover:underline cursor-pointer"
-                            >
-                              Locate Pin on Map
-                            </button>
-                            <span className="text-slate-400 tabular-nums">
-                              {formatNightlyRate(stay.priceUsd, currency) ?? stay.feeNote}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
+                        spot={stay}
+                        currency={currency}
+                        inTrip={false}
+                        onToggleItinerary={() => {}}
+                        onOpenDetail={() => {
+                          onFocusSpot(stay.id);
+                          document
+                            .getElementById('palawan-map-container')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }}
+                        onFocusSpot={onFocusSpot}
+                        variant="registry"
+                      />
                     ))}
                   </div>
                 )}

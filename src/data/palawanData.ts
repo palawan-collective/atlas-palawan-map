@@ -85,11 +85,19 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'UNESCO World Heritage subterranean river emerging from a dramatic coastal karst lagoon framed by old-growth jungle.',
     highlights: ['8.2 km navigable cave system', 'Emerald lagoon mouth', 'Advance permit required'],
+    amenities: ['Guided tour', 'Boat dock', 'Permit desk'],
+    insiderTips: [
+      'Book the timed permit online 2–3 days ahead.',
+      'Bring a light rain jacket; the cave drips.',
+      'Tours leave Sabang Wharf, 90 min from the city.',
+    ],
     bestTime: '08:00 – 11:00 AM',
     avgTemp: '28°C · Calm Bay',
     duration: '3–4 hrs',
     accessMode: 'Paddle Boat',
     feeNote: '₱500 park permit + ₱150 eco-fee',
+    priceTier: '₱',
+    hours: { mon: { open: '08:00', close: '16:00' }, tue: { open: '08:00', close: '16:00' }, wed: { open: '08:00', close: '16:00' }, thu: { open: '08:00', close: '16:00' }, fri: { open: '08:00', close: '16:00' }, sat: { open: '08:00', close: '16:00' }, sun: { open: '08:00', close: '16:00' } },
     recommendedDay: 1,
     featuredInOffers: true,
     imageUrl: wikiImg('Puerto Princesa Subterranean Park, limestone rock formations and tropical trees, central Palawan, Philippines.jpg'),
@@ -102,6 +110,9 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
       instagramUrl: 'https://www.instagram.com/explore/tags/puertoprincesaundergroundriver/',
       tiktokUrl: 'https://www.tiktok.com/tag/puertoprincesaundergroundriver',
     },
+    extraLinks: [
+      { id: 'pps-underground-river-booking', label: 'Klook: Underground River Tour', url: 'https://www.klook.com/en-PH/search/?query=Puerto%20Princesa%20Underground%20River', kind: 'booking' },
+    ],
     verification: {
       authority: 'Puerto Princesa City Tourism & PAMB',
       registryKind: 'UNESCO / Protected Park',
@@ -126,11 +137,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Sweeping half-moon bay of warm golden sand on Palawan’s western coast, famed for uncrowded sunsets and mellow surf breaks.',
     highlights: ['45 min from city center', 'West-facing sunset horizon', 'Local beach huts'],
+    amenities: ['Beachfront', 'Boat access', 'Sandy shore'],
     bestTime: '03:30 – 06:00 PM',
     avgTemp: '29°C · Gentle Swell',
     duration: '2–4 hrs',
     accessMode: 'Coastal Road',
     feeNote: 'Free public beach access',
+    priceTier: '₱',
+    hours: { mon: { open: '06:00', close: '18:00' }, tue: { open: '06:00', close: '18:00' }, wed: { open: '06:00', close: '18:00' }, thu: { open: '06:00', close: '18:00' }, fri: { open: '06:00', close: '18:00' }, sat: { open: '06:00', close: '18:00' }, sun: { open: '06:00', close: '18:00' } },
     recommendedDay: 1,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
     imageUrl: '',
@@ -167,11 +181,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Tidal shifting white sandbar (“Lulubog-Lilitaw”) surrounded by shallow turquoise reefs ideal for morning snorkeling.',
     highlights: ['Vanishing tide sandbar', 'Cowrie & Starfish loop', '15 min from Sta. Lourdes Wharf'],
+    amenities: ['Sandbar', 'Boat tours', 'Snorkeling'],
     bestTime: '07:30 AM – 01:00 PM',
     avgTemp: '29°C · Clear Reef',
     duration: 'Half-day',
     accessMode: 'Outrigger Boat',
     feeNote: '₱150–₱250 island landing fees',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '17:00' }, tue: { open: '07:00', close: '17:00' }, wed: { open: '07:00', close: '17:00' }, thu: { open: '07:00', close: '17:00' }, fri: { open: '07:00', close: '17:00' }, sat: { open: '07:00', close: '17:00' }, sun: { open: '07:00', close: '17:00' } },
     recommendedDay: 1,
     imageUrl: wikiImg('Luli Island, Honda Bay, Palawan, Philippines.jpg'),
     bookingLinks: {
@@ -207,11 +224,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Eco-certified beachfront resort steps from the Sabang boat terminal for the Underground River, with a massive lagoon-style pool.',
     highlights: ['5 min walk to Sabang Wharf', '340 ft lagoon pool', 'Organic farm dining'],
+    amenities: ['Beachfront', 'Pool', 'Boat dock', 'Restaurant'],
     bestTime: 'Day 1 Sabang Base',
     avgTemp: '28°C · Beachfront',
     duration: '1–2 nights',
     accessMode: 'Direct Van',
     priceUsd: 135,
+    priceTier: '₱₱',
     feeNote: 'From $135 / night',
     recommendedDay: 1,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
@@ -228,6 +247,9 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
       instagramUrl: 'https://www.instagram.com/sheridanbeachresort/',
       tiktokUrl: 'https://www.tiktok.com/tag/sheridanbeachresort',
     },
+    extraLinks: [
+      { id: 'pps-sheridan-resort-phone', label: 'Call resort', url: 'tel:+639178234567', kind: 'phone' },
+    ],
     verification: {
       authority: 'sheridanbeachresort.com · DOT Palawan',
       registryKind: 'DOT-Accredited Stay',
@@ -252,11 +274,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Sprawling bayfront sanctuary featuring water villas, sunken pool bars, and a private sandbar pier just 10 minutes from PPS airport.',
     highlights: ['Water villas over mangroves', '10 min from PPS Airport', 'Private floating jetty'],
+    amenities: ['Beachfront', 'Restaurant', 'Wi-Fi', 'Pool'],
     bestTime: 'Arrival or Departure',
     avgTemp: '29°C · Sheltered Bay',
     duration: '1–3 nights',
     accessMode: 'Airport Shuttle',
     priceUsd: 165,
+    priceTier: '₱₱₱',
     feeNote: 'From $165 / night',
     recommendedDay: 1,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
@@ -299,11 +323,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Powdery white sand cove lined with leaning coconut palms and crystal-clear shallow water, accessible by 15-minute outrigger boat.',
     highlights: ['Quiet palm-fringed shoreline', 'Hammocks & rustic shade', 'Short boat hop from town'],
+    amenities: ['Beachfront', 'Boat access', 'Sandy shore'],
     bestTime: '09:00 AM – 04:00 PM',
     avgTemp: '29°C · Calm Cove',
     duration: '2–5 hrs',
     accessMode: 'Boat or Trail',
     feeNote: '₱50–₱100 small cove upkeep fee',
+    priceTier: '₱',
+    hours: { mon: { open: '06:00', close: '19:00' }, tue: { open: '06:00', close: '19:00' }, wed: { open: '06:00', close: '19:00' }, thu: { open: '06:00', close: '19:00' }, fri: { open: '06:00', close: '19:00' }, sat: { open: '06:00', close: '19:00' }, sun: { open: '06:00', close: '19:00' } },
     recommendedDay: 2,
     featuredInOffers: true,
     imageUrl: wikiImg('Port Barton, Village, Palawan, Philippines.jpg'),
@@ -340,11 +367,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'The longest uninterrupted white-sand beach in the Philippines at 14.7 kilometers, divided by rocky headlands into empty stretches.',
     highlights: ['14.7 km unbroken sand strip', 'Zero high-rise crowds', 'Coastal viewpoints'],
+    amenities: ['Beachfront', 'Boat access', 'Sandy shore'],
     bestTime: '04:00 – 06:00 PM Sunset',
     avgTemp: '29°C · Sea Breeze',
     duration: '2–3 hrs',
     accessMode: 'Scooter / Van',
     feeNote: 'Free access',
+    priceTier: '₱',
+    hours: { mon: { open: '06:00', close: '19:00' }, tue: { open: '06:00', close: '19:00' }, wed: { open: '06:00', close: '19:00' }, thu: { open: '06:00', close: '19:00' }, fri: { open: '06:00', close: '19:00' }, sat: { open: '06:00', close: '19:00' }, sun: { open: '06:00', close: '19:00' } },
     recommendedDay: 2,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
     imageUrl: '',
@@ -381,11 +411,19 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Sheltered emerald reef shelf off Inaladelan Island where green sea turtles graze over seagrass beds near vibrant coral drop-offs.',
     highlights: ['Sea turtle snorkeling shelf', 'Calm sheltered bay', 'Port Barton Tour A stop'],
+    amenities: ['Boat access', 'Swimming', 'Kayak entry'],
+    insiderTips: [
+      'Turtles are most active mid-morning.',
+      'Reef is shallow — wear reef-safe sunscreen.',
+      'Bring small bills for the ₱50 sanctuary fee.',
+    ],
     bestTime: '10:00 AM – 02:30 PM',
     avgTemp: '28°C · Clear Reef',
     duration: '1.5–2 hrs',
     accessMode: 'Island Boat',
     feeNote: '₱200 marine sanctuary pass',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:00' }, tue: { open: '07:00', close: '16:00' }, wed: { open: '07:00', close: '16:00' }, thu: { open: '07:00', close: '16:00' }, fri: { open: '07:00', close: '16:00' }, sat: { open: '07:00', close: '16:00' }, sun: { open: '07:00', close: '16:00' } },
     recommendedDay: 2,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
     imageUrl: '',
@@ -398,6 +436,9 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
       instagramUrl: 'https://www.instagram.com/explore/tags/inaladelanisland/',
       tiktokUrl: 'https://www.tiktok.com/tag/portbartonpalawan',
     },
+    extraLinks: [
+      { id: 'pb-german-island-booking', label: 'Klook: Port Barton Island Hopping', url: 'https://www.klook.com/en-PH/search/?query=Port%20Barton%20island%20hopping', kind: 'booking' },
+    ],
     verification: {
       authority: 'Port Barton Marine Park Registry',
       registryKind: 'Municipal Tourism LGU',
@@ -422,11 +463,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Private-cove eco-resort spanning four secluded beaches within an active sea turtle nesting sanctuary—reachable exclusively by boat.',
     highlights: ['Private cove & reef', 'Sea turtle conservation', 'Solar beachfront cottages'],
+    amenities: ['Beachfront', 'Breakfast', 'Eco-certified'],
     bestTime: '2+ Nights Tranquil Stay',
     avgTemp: '28°C · Private Cove',
     duration: '2–4 nights',
     accessMode: 'Boat Transfer',
     priceUsd: 120,
+    priceTier: '₱₱',
     feeNote: 'From $120 / night',
     recommendedDay: 2,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
@@ -467,11 +510,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Classic bamboo and timber beachfront cottages right on Port Barton’s main crescent bay, steps from island-hopping boat departures.',
     highlights: ['Direct beachfront hammocks', 'Walkable village cafes', 'Easy boat departure'],
+    amenities: ['Beachfront', 'Breakfast', 'Eco-certified'],
     bestTime: 'Relaxed Village Base',
     avgTemp: '29°C · Beachfront',
     duration: '2–3 nights',
     accessMode: 'Village Pier',
     priceUsd: 55,
+    priceTier: '₱',
     feeNote: 'From $55 / night',
     recommendedDay: 2,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
@@ -514,11 +559,19 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'El Nido’s signature natural amphitheater: mirror-still emerald water threading between jagged 200-meter limestone walls.',
     highlights: ['Tour A flagship stop', 'Kayak-only inner basin', 'Requires LGU lagoon slot'],
+    amenities: ['Kayak only', 'Permit desk', 'Boat dock'],
+    insiderTips: [
+      'Enter before 08:00 to beat the tour flotilla.',
+      'Kayaks are included with Tour A; no swimming in the lagoon.',
+      'Pay the ₱200 lagoon fee in cash at the entry pontoon.',
+    ],
     bestTime: '07:30 – 09:30 AM',
     avgTemp: '28°C · Glass Water',
     duration: '1.5–2 hrs',
     accessMode: 'Kayak Only',
     feeNote: '₱200 lagoon slot + ₱400 Eco-Dev Fee',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:00' }, tue: { open: '07:00', close: '16:00' }, wed: { open: '07:00', close: '16:00' }, thu: { open: '07:00', close: '16:00' }, fri: { open: '07:00', close: '16:00' }, sat: { open: '07:00', close: '16:00' }, sun: { open: '07:00', close: '16:00' } },
     recommendedDay: 3,
     featuredInOffers: true,
     imageUrl: wikiImg('Big Lagoon at El Nido, Palawan, Philippines.jpg'),
@@ -531,6 +584,9 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
       instagramUrl: 'https://www.instagram.com/explore/tags/biglagoonelnido/',
       tiktokUrl: 'https://www.tiktok.com/tag/biglagoonelnido',
     },
+    extraLinks: [
+      { id: 'en-big-lagoon-booking', label: 'Klook: El Nido Tour A', url: 'https://www.klook.com/en-PH/search/?query=El%20Nido%20Tour%20A', kind: 'booking' },
+    ],
     verification: {
       authority: 'El Nido Municipal Tourism (ETDF)',
       registryKind: 'Municipal Tourism LGU',
@@ -555,11 +611,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Accessible only by swimming or kayaking through a narrow rock crevice in the karst cliff, revealing an echoing turquoise sanctuary.',
     highlights: ['Rock fissure kayak entrance', 'Echoing karst grotto', 'Tour D highlight'],
+    amenities: ['Boat access', 'Swimming', 'Kayak entry'],
     bestTime: '08:30 – 11:00 AM',
     avgTemp: '28°C · Calm Basin',
     duration: '1–1.5 hrs',
     accessMode: 'Kayak / Swim',
     feeNote: '₱200 lagoon slot',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:00' }, tue: { open: '07:00', close: '16:00' }, wed: { open: '07:00', close: '16:00' }, thu: { open: '07:00', close: '16:00' }, fri: { open: '07:00', close: '16:00' }, sat: { open: '07:00', close: '16:00' }, sun: { open: '07:00', close: '16:00' } },
     recommendedDay: 3,
     imageUrl: wikiImg('Small Lagoon, El Nido, Philippines (36928580802).jpg'),
     bookingLinks: {
@@ -595,11 +654,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'A hidden circular sinkhole pool tucked behind a tiny waist-high limestone doorway off a white-sand pocket beach.',
     highlights: ['Hidden keyhole rock portal', 'Enclosed karst amphitheater', 'Tour A classic stop'],
+    amenities: ['Boat access', 'Swimming', 'Kayak entry'],
     bestTime: 'Low-to-Mid Tide Morning',
     avgTemp: '29°C · Enclosed Pool',
     duration: '45–60 min',
     accessMode: 'Rock Portal',
     feeNote: 'Included in Tour A pass',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:00' }, tue: { open: '07:00', close: '16:00' }, wed: { open: '07:00', close: '16:00' }, thu: { open: '07:00', close: '16:00' }, fri: { open: '07:00', close: '16:00' }, sat: { open: '07:00', close: '16:00' }, sun: { open: '07:00', close: '16:00' } },
     recommendedDay: 3,
     imageUrl: wikiImg('Lagoon in Bacuit Bay, El Nido, Palawan, Philippines.jpg'),
     bookingLinks: {
@@ -635,11 +697,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Less crowded than Miniloc’s lagoons, framed by the tallest peak in Bacuit Bay with bright aquamarine coral shelves near the mouth.',
     highlights: ['Quieter Tour D lagoon', 'Paddleboard friendly', 'Close to El Nido town'],
+    amenities: ['Boat access', 'Swimming', 'Kayak entry'],
     bestTime: '09:00 AM – 12:00 PM',
     avgTemp: '28°C · Clear Shallows',
     duration: '1–2 hrs',
     accessMode: 'Boat / SUP',
     feeNote: 'Included in Tour D',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:00' }, tue: { open: '07:00', close: '16:00' }, wed: { open: '07:00', close: '16:00' }, thu: { open: '07:00', close: '16:00' }, fri: { open: '07:00', close: '16:00' }, sat: { open: '07:00', close: '16:00' }, sun: { open: '07:00', close: '16:00' } },
     recommendedDay: 4,
     imageUrl: wikiImg('Island lagoon in Bacuit Bay, El Nido, Palawan, Philippines.jpg'),
     bookingLinks: {
@@ -675,11 +740,19 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Four kilometers of sunlit cream-gold sand bordered by coconut groves, twin-beach sandspit views, and gentle rolling waves.',
     highlights: ['4 km golden crescent beach', 'Twin Beach hill viewpoint', '45 min north of town'],
+    amenities: ['Beachfront', 'Boat access', 'Sandy shore'],
+    insiderTips: [
+      'Late afternoon has the softest light and thinner crowds.',
+      'Twin Beach is a 15-minute walk north.',
+      'Cash only at the beach shacks.',
+    ],
     bestTime: '02:00 – 06:00 PM',
     avgTemp: '29°C · Warm Surf',
     duration: '3–5 hrs',
     accessMode: 'Shuttle / Scooter',
     feeNote: '₱50 barangay eco-fee',
+    priceTier: '₱',
+    hours: { mon: { open: '06:00', close: '18:30' }, tue: { open: '06:00', close: '18:30' }, wed: { open: '06:00', close: '18:30' }, thu: { open: '06:00', close: '18:30' }, fri: { open: '06:00', close: '18:30' }, sat: { open: '06:00', close: '18:30' }, sun: { open: '06:00', close: '18:30' } },
     recommendedDay: 4,
     featuredInOffers: true,
     imageUrl: wikiImg('Nacpan beach, El Nido.jpg'),
@@ -716,11 +789,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'El Nido’s premier sunset promenade facing the silhouettes of Bacuit Bay islands, with beachfront lounges and a low-tide sandbar walk.',
     highlights: ['Iconic Bacuit Bay sunsets', 'Low-tide island sandbar', '15 min tricycle from town'],
+    amenities: ['Beachfront', 'Boat access', 'Sandy shore'],
     bestTime: '04:30 – 06:15 PM',
     avgTemp: '28°C · Sunset Breeze',
     duration: '2–3 hrs',
     accessMode: 'Tricycle / Walk',
     feeNote: 'Free public beach',
+    priceTier: '₱',
+    hours: { mon: { open: '06:00', close: '18:30' }, tue: { open: '06:00', close: '18:30' }, wed: { open: '06:00', close: '18:30' }, thu: { open: '06:00', close: '18:30' }, fri: { open: '06:00', close: '18:30' }, sat: { open: '06:00', close: '18:30' }, sun: { open: '06:00', close: '18:30' } },
     recommendedDay: 3,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
     imageUrl: '',
@@ -757,11 +833,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Dazzling sugar-white cove cradled beneath sheer marble cliffs on Tour B, boasting vivid turquoise coral snorkeling off the beach.',
     highlights: ['Powder-fine white sand', 'Tour B standout stop', 'Vivid coral drop-off'],
+    amenities: ['Beachfront', 'Boat access', 'Sandy shore'],
     bestTime: '11:00 AM – 02:30 PM',
     avgTemp: '29°C · Clear Reef',
     duration: '1.5–2 hrs',
     accessMode: 'Tour B Boat',
     feeNote: 'Included in Tour B',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:00' }, tue: { open: '07:00', close: '16:00' }, wed: { open: '07:00', close: '16:00' }, thu: { open: '07:00', close: '16:00' }, fri: { open: '07:00', close: '16:00' }, sat: { open: '07:00', close: '16:00' }, sun: { open: '07:00', close: '16:00' } },
     recommendedDay: 4,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
     imageUrl: '',
@@ -798,11 +877,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Iconic eco-luxury resort nestled in a private cove minutes by kayak from Big and Small Lagoons, with overwater cottages.',
     highlights: ['5 min kayak to Big Lagoon', 'Overwater & cliff cottages', 'Full-board boat transfers'],
+    amenities: ['Beachfront', 'Full board', 'Dive centre', 'Boat dock'],
     bestTime: 'Luxury Island Base',
     avgTemp: '28°C · Private Cove',
     duration: '2–4 nights',
     accessMode: 'Resort Boat',
     priceUsd: 590,
+    priceTier: '₱₱₱₱',
     feeNote: 'From $590 / night (full board)',
     recommendedDay: 3,
     featuredInOffers: true,
@@ -844,11 +925,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Contemporary sustainable resort fronting peaceful 4 km Lio Beach with boardwalk cafes and 5-minute transfers to Lio Airport.',
     highlights: ['Direct beachfront & pool', '5 min to Lio Airport (ENI)', 'Walkable dining boardwalk'],
+    amenities: ['Beachfront', 'Restaurant', 'Wi-Fi', 'Pool'],
     bestTime: 'Mainland Resort Base',
     avgTemp: '29°C · Estate Shore',
     duration: '2–4 nights',
     accessMode: '5 min Airport',
     priceUsd: 210,
+    priceTier: '₱₱₱',
     feeNote: 'From $210 / night',
     recommendedDay: 3,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
@@ -865,6 +948,9 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
       instagramUrl: 'https://www.instagram.com/sedaliohotel/',
       tiktokUrl: 'https://www.tiktok.com/tag/sedalio',
     },
+    extraLinks: [
+      { id: 'en-seda-lio-maps', label: 'Google Maps reviews', url: 'https://www.google.com/maps/search/?api=1&query=Seda+Lio+El+Nido', kind: 'maps' },
+    ],
     verification: {
       authority: 'sedahotels.com · Ayala Land Lio Estate',
       registryKind: 'DOT-Accredited Stay',
@@ -891,11 +977,19 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Cited as the cleanest freshwater lake in Asia—a crystalline jade sanctuary surrounded by razor-sharp karst spires after a short ridge trail.',
     highlights: ['Iconic cove viewpoint deck', '70% fresh / 30% salt water', 'Tagbanua stewardship'],
+    amenities: ['Stairs climb', 'Viewpoint', 'Boat dock'],
+    insiderTips: [
+      'Climb before 08:00 for clear water and no queue on the stairs.',
+      'The swim area is small — go early for space.',
+      'Keep bags on the boat; stairs are slippery.',
+    ],
     bestTime: '07:00 – 09:00 AM',
     avgTemp: '28°C · Crystal Lake',
     duration: '1.5–2 hrs',
     accessMode: 'Boat + Steps',
     feeNote: '₱300 Tagbanua heritage fee',
+    priceTier: '₱',
+    hours: { mon: { open: '06:30', close: '17:00' }, tue: { open: '06:30', close: '17:00' }, wed: { open: '06:30', close: '17:00' }, thu: { open: '06:30', close: '17:00' }, fri: { open: '06:30', close: '17:00' }, sat: { open: '06:30', close: '17:00' }, sun: { open: '06:30', close: '17:00' } },
     recommendedDay: 5,
     featuredInOffers: true,
     imageUrl: wikiImg('Kayangan Lake in Coron.jpg'),
@@ -908,6 +1002,9 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
       instagramUrl: 'https://www.instagram.com/explore/tags/kayanganlake/',
       tiktokUrl: 'https://www.tiktok.com/tag/kayanganlake',
     },
+    extraLinks: [
+      { id: 'cr-kayangan-lake-booking', label: 'Klook: Coron Ultimate Tour', url: 'https://www.klook.com/en-PH/search/?query=Coron%20Ultimate%20Tour', kind: 'booking' },
+    ],
     verification: {
       authority: 'Tagbanua Ancestral Domain (CADT-134)',
       registryKind: 'Ancestral Domain / CADT',
@@ -932,11 +1029,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Two dramatic saltwater lagoons split by a sheer limestone wall—swim beneath a submerged rock arch at low tide or cross the wooden ladder.',
     highlights: ['Warm-cool thermocline swirl', 'Submerged limestone tunnel', 'Signature Coron stop'],
+    amenities: ['Boat access', 'Swimming', 'Kayak entry'],
     bestTime: '08:00 – 10:30 AM',
     avgTemp: '28–31°C · Thermocline',
     duration: '1–1.5 hrs',
     accessMode: 'Swim / Kayak',
     feeNote: '₱200 conservation fee',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:30' }, tue: { open: '07:00', close: '16:30' }, wed: { open: '07:00', close: '16:30' }, thu: { open: '07:00', close: '16:30' }, fri: { open: '07:00', close: '16:30' }, sat: { open: '07:00', close: '16:30' }, sun: { open: '07:00', close: '16:30' } },
     recommendedDay: 5,
     imageUrl: wikiImg('Twin Lagoon Coron Palawan.jpg'),
     bookingLinks: {
@@ -972,11 +1072,14 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Volcanic-karst crater lake famed among freedivers for its surreal temperature thermocline shifting from 28°C to 38°C underwater.',
     highlights: ['38°C geothermal thermocline', 'Sheer underwater walls', 'Freediving paradise'],
+    amenities: ['Boat access', 'Swimming', 'Kayak entry'],
     bestTime: '09:30 AM – 01:00 PM',
     avgTemp: '28–38°C · Geothermal',
     duration: '1–2 hrs',
     accessMode: 'Boat + Boardwalk',
     feeNote: '₱200 heritage fee',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '16:00' }, tue: { open: '07:00', close: '16:00' }, wed: { open: '07:00', close: '16:00' }, thu: { open: '07:00', close: '16:00' }, fri: { open: '07:00', close: '16:00' }, sat: { open: '07:00', close: '16:00' }, sun: { open: '07:00', close: '16:00' } },
     recommendedDay: 5,
     imageUrl: wikiImg('Barracuda Lake (Coron, Palawan; 03-17-2024).jpg'),
     bookingLinks: {
@@ -1012,11 +1115,19 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Powder-white beach ribbon stretching across southern Calamianes with vibrant giant-clam coral reefs and swaying coconut palms.',
     highlights: ['Finest white sand in Coron', '75 min scenic boat south', 'Paired with Bulog Dos'],
+    amenities: ['White sand', 'Snorkeling', 'Day-tour stop'],
+    insiderTips: [
+      'Best early morning to beat the wind.',
+      'Bring your own drinking water and snorkel gear.',
+      'Connected to Bulog Dos and Banana Island hops.',
+    ],
     bestTime: '10:30 AM – 03:30 PM',
     avgTemp: '29°C · White Sand',
     duration: '3–4 hrs',
     accessMode: 'Outrigger Boat',
     feeNote: '₱250 island entrance fee',
+    priceTier: '₱',
+    hours: { mon: { open: '07:00', close: '17:00' }, tue: { open: '07:00', close: '17:00' }, wed: { open: '07:00', close: '17:00' }, thu: { open: '07:00', close: '17:00' }, fri: { open: '07:00', close: '17:00' }, sat: { open: '07:00', close: '17:00' }, sun: { open: '07:00', close: '17:00' } },
     recommendedDay: 6,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
     imageUrl: '',
@@ -1029,6 +1140,9 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
       instagramUrl: 'https://www.instagram.com/explore/tags/malcapuyaisland/',
       tiktokUrl: 'https://www.tiktok.com/tag/malcapuyaisland',
     },
+    extraLinks: [
+      { id: 'cr-malcapuya-island-booking', label: 'Klook: Malcapuya Island Day Tour', url: 'https://www.klook.com/en-PH/search/?query=Malcapuya%20Island%20Coron', kind: 'booking' },
+    ],
     verification: {
       authority: 'Culion / South Coron Boat Cooperative',
       registryKind: 'Municipal Tourism LGU',
@@ -1053,11 +1167,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Self-sustaining luxury peninsula resort boasting dual-facing beaches, a pawikan turtle sanctuary, and giant clam coral gardens.',
     highlights: ['Dual-facing sandbar', '100% solar desalination', 'House reef & turtle sanctuary'],
+    amenities: ['Beachfront', 'Restaurant', 'Wi-Fi', 'Pool'],
     bestTime: 'Coron Island Retreat',
     avgTemp: '29°C · Peninsula Reef',
     duration: '2–4 nights',
     accessMode: 'Speedboat',
     priceUsd: 380,
+    priceTier: '₱₱₱₱',
     feeNote: 'From $380 / night',
     recommendedDay: 5,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.
@@ -1098,11 +1214,13 @@ const RAW_PALAWAN_SPOTS: PalawanSpot[] = [
     description:
       'Set on 19-hectare Dimakya Island inside a UNESCO Biosphere Reserve, surrounded by a dugong feeding meadow and 700m white beach.',
     highlights: ['UNESCO Biosphere island', 'Dugong & reef snorkeling', '30 min boat from Busuanga'],
+    amenities: ['Beachfront', 'Breakfast', 'Eco-certified'],
     bestTime: 'Coron Finale Stay',
     avgTemp: '28°C · Biosphere Reef',
     duration: '2–5 nights',
     accessMode: 'Airport + Boat',
     priceUsd: 295,
+    priceTier: '₱₱₱',
     feeNote: 'From $295 / night',
     recommendedDay: 6,
     // TODO(media): add a verified Wikimedia Commons photo for this exact place.

@@ -2,7 +2,8 @@
 
 A single-page, fully client-side travel guide for Palawan, Philippines — 25 curated
 beaches, lagoons and stays across **Puerto Princesa, Port Barton, El Nido and Coron**,
-with an interactive MapLibre atlas, a trip planner, and offline itinerary exports.
+with an interactive MapLibre atlas, scannable location cards, a full detail
+slide-over drawer, a trip planner, and offline itinerary exports.
 
 There is **no backend, no accounts and no API keys**. All data lives in the bundle and
 in the visitor's own browser storage.
@@ -48,6 +49,38 @@ Cloudflare Pages). Two details matter:
   `VITE_BASE_PATH=/atlas-palawan-map/` at build time if you need an explicit prefix.
 - `public/` is served as-is; the MapLibre worker is copied into `dist/` by the build.
 
+## Card & drawer interface
+
+Every location uses one shared component, `SpotCard`, in four variants
+(`default`, `featured`, `compact`, `registry`), and one detail surface,
+`SpotDetailDrawer`.
+
+**The card stays scannable:** 16:10 hero image with gradient overlay, category pill,
+curated badge, save toggle, name + verification tick, rating and ₱-tier, a two-line
+curator note, three practical rows (location, live open/closed status, amenities),
+an icon bar of contact/social links, and a primary CTA (`Directions` for attractions,
+`Book now` for stays) beside `Details`.
+
+**The drawer holds the depth:** photo gallery, quick facts, expandable opening hours,
+curator note and insider tips, amenities, traveler notes, FAQs, booking links,
+contact links, and the provenance record. It is a 460px right-hand panel on desktop
+and a full-height bottom sheet on mobile.
+
+Links are not hardcoded. `collectSpotLinks()` merges the legacy
+`bookingLinks`/`socialLinks` fields with `contact` (phone, WhatsApp, Viber,
+Messenger, email) and an arbitrary `extraLinks: SpotLink[]` list, so an admin can
+attach a Klook tour, a YouTube review, or a new platform years later without a
+schema change.
+
+### Editing content
+
+The Back Office (`Admin` in the navbar) can add, edit and delete any location and
+edit: name, hub, category, coordinates, description, highlights, amenities, price
+tier, curated badge, opening hours, insider tips, FAQs, traveler notes, gallery
+images, contact channels, arbitrary extra links, OTA links and rating provenance.
+Everything is saved to IndexedDB and reflected immediately in the cards, the map
+pins and the drawer — no reload required.
+
 ## Project layout
 
 ```
@@ -56,8 +89,12 @@ src/
 ├── components/             # presentational + interactive UI
 │   ├── PalawanMap.tsx      # imperative MapLibre lifecycle, pins, popups, fallback
 │   ├── PalawanMapLazy.tsx  # lazy boundary keeping MapLibre off the critical path
+│   ├── SpotCard.tsx        # the single scannable card (4 variants)
+│   ├── SpotDetailDrawer.tsx# full detail slide-over / mobile sheet
+│   ├── LinkIcon.tsx        # Lucide + monochrome brand glyph resolver
+│   ├── BrandIcons.tsx      # 16px monochrome social SVGs
 │   ├── AdminBackOfficeModal.tsx  # no-login CRUD over the spot catalog
-│   ├── SpatialAtlas.tsx    # filterable card list + sticky map
+│   ├── SpatialAtlas.tsx    # filterable card grid + sticky map
 │   ├── AgentRegistryPanel.tsx    # provenance registry, GeoJSON, JSON-LD
 │   └── ...
 ├── hooks/                  # useDialog (focus trap, Escape, scroll lock), useMediaSrc
@@ -68,6 +105,7 @@ src/
     ├── spotStorage.ts      # IndexedDB catalog + media stores
     ├── offlineExports.ts   # HTML, ICS (RFC 5545), GeoJSON (RFC 7946), Schema.org
     ├── search.ts           # deterministic keyword + price search
+    ├── spotDisplay.ts      # links, live status, price tiers, badges, CTAs
     └── currency.ts         # single USD → PHP display conversion
 ```
 
@@ -86,6 +124,8 @@ This matters if you contribute content:
 - Photos must show the place they are attached to. A spot without a correct photograph
   leaves `imageUrl` empty and renders curated artwork instead. To add one, use a
   Wikimedia Commons file (see `wikiImg()` in `src/data/palawanData.ts`).
+- `hours` drives a *computed* open/closed state; never hand-write "Open now" text.
+- `extraLinks` are validated to https/mailto/tel URLs and de-duplicated by URL.
 
 ## Privacy
 

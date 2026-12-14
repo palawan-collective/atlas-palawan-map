@@ -11,7 +11,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { HeroBanner } from './components/HeroBanner';
 import { HighlightsBento } from './components/HighlightsBento';
 import { ItineraryDrawer } from './components/ItineraryDrawer';
-import { LocationDetailModal } from './components/LocationDetailModal';
+import { SpotDetailDrawer } from './components/SpotDetailDrawer';
 import { Navbar } from './components/Navbar';
 import { PrintableItinerary } from './components/PrintableItinerary';
 import { SpatialAtlas } from './components/SpatialAtlas';
@@ -390,8 +390,8 @@ export default function App() {
           </div>
         </footer>
 
-        <ErrorBoundary label="the location card">
-          <LocationDetailModal
+        <ErrorBoundary label="the location details">
+          <SpotDetailDrawer
             spot={detailSpot}
             currency={tripSettings.currency}
             inTrip={detailSpot ? itineraryIds.has(detailSpot.id) : false}

@@ -1,8 +1,16 @@
 import {
+  CuratedBadge,
   HubId,
+  OpeningHours,
   PalawanSpot,
+  PriceTier,
   RegistryKind,
   SpotCategory,
+  SpotFaq,
+  SpotLink,
+  SpotLinkKind,
+  SpotMedia,
+  SpotReview,
   TripSettings,
   VerificationProvenance,
 } from '../types/palawan';
@@ -15,6 +23,34 @@ const HUBS: ReadonlyArray<Exclude<HubId, 'all'>> = [
 ];
 
 const CATEGORIES: ReadonlyArray<SpotCategory> = ['beach', 'lagoon', 'resort', 'eco-lodge'];
+
+const CURATED_BADGES: ReadonlyArray<CuratedBadge> = [
+  "Editor's Pick",
+  'Hidden Gem',
+  'Local Favourite',
+  'New',
+];
+
+const PRICE_TIERS: ReadonlyArray<PriceTier> = ['₱', '₱₱', '₱₱₱', '₱₱₱₱'];
+
+const LINK_KINDS: ReadonlyArray<SpotLinkKind> = [
+  'website',
+  'booking',
+  'facebook',
+  'instagram',
+  'tiktok',
+  'youtube',
+  'whatsapp',
+  'viber',
+  'messenger',
+  'phone',
+  'email',
+  'maps',
+  'other',
+];
+
+const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const CLOCK = /^([01]?\d|2[0-3]):[0-5]\d$/;
 
 const REGISTRY_KINDS: ReadonlyArray<RegistryKind> = [
   'UNESCO / Protected Park',
@@ -89,6 +125,134 @@ const sanitizeVerification = (value: unknown): VerificationProvenance => {
   };
 };
 
+const textList = (value: unknown, max: number, maxLength = 120): string[] =>
+  Array.isArray(value)
+    ? value
+        .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+        .map((item) => item.trim().slice(0, maxLength))
+        .slice(0, max)
+    : [];
+
+const sanitizeLinks = (value: unknown): SpotLink[] => {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value
+    .map((raw, index): SpotLink | null => {
+      if (!isRecord(raw)) return null;
+      const url = safeUrl(raw.url);
+      const label = optionalStr(raw.label);
+      if (!url || !label) return null;
+      return {
+        id: optionalStr(raw.id) ?? `link-${index}-${label.toLowerCase().replace(/\W+/g, '-')}`,
+        label: label.slice(0, 60),
+        url,
+        kind: oneOf(raw.kind, LINK_KINDS, 'other'),
+      };
+    })
+    .filter((link): link is SpotLink => Boolean(link))
+    .filter((link) => (seen.has(link.url) ? false : (seen.add(link.url), true)))
+    .slice(0, 40);
+};
+
+const sanitizeMedia = (value: unknown): SpotMedia[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((raw, index): SpotMedia | null => {
+      if (!isRecord(raw)) return null;
+      const url = safeUrl(raw.url) ?? str(raw.url);
+      const mediaKey = optionalStr(raw.mediaKey);
+      if (!url && !mediaKey) return null;
+      return {
+        id: optionalStr(raw.id) ?? `media-${index}`,
+        url,
+        mediaKey,
+        alt: optionalStr(raw.alt),
+      };
+    })
+    .filter((media): media is SpotMedia => Boolean(media))
+    .slice(0, 12);
+};
+
+const sanitizeTips = (value: unknown): string[] => textList(value, 10, 240);
+
+const sanitizeFaqs = (value: unknown): SpotFaq[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((raw, index): SpotFaq | null => {
+      if (!isRecord(raw)) return null;
+      const question = optionalStr(raw.question);
+      const answer = optionalStr(raw.answer);
+      if (!question || !answer) return null;
+      return {
+        id: optionalStr(raw.id) ?? `faq-${index}`,
+        question: question.slice(0, 160),
+        answer: answer.slice(0, 800),
+      };
+    })
+    .filter((faq): faq is SpotFaq => Boolean(faq))
+    .slice(0, 15);
+};
+
+const sanitizeReviews = (value: unknown): SpotReview[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((raw, index): SpotReview | null => {
+      if (!isRecord(raw)) return null;
+      const author = optionalStr(raw.author);
+      const note = optionalStr(raw.note);
+      if (!author || !note) return null;
+      return {
+        id: optionalStr(raw.id) ?? `review-${index}`,
+        author: author.slice(0, 80),
+        role: optionalStr(raw.role),
+        rating: clamp(num(raw.rating, 5), 1, 5),
+        date: str(raw.date, '').slice(0, 20),
+        note: note.slice(0, 800),
+      };
+    })
+    .filter((review): review is SpotReview => Boolean(review))
+    .slice(0, 12);
+};
+
+const sanitizeHours = (value: unknown): OpeningHours | undefined => {
+  if (!isRecord(value)) return undefined;
+  const next = {} as OpeningHours;
+  let any = false;
+  DAY_KEYS.forEach((day) => {
+    const slot = value[day];
+    if (slot === null) {
+      next[day] = null;
+      any = true;
+      return;
+    }
+    if (!isRecord(slot)) {
+      next[day] = null;
+      return;
+    }
+    const open = str(slot.open);
+    const close = str(slot.close);
+    if (CLOCK.test(open) && CLOCK.test(close)) {
+      next[day] = { open, close };
+      any = true;
+    } else {
+      next[day] = null;
+    }
+  });
+  return any ? next : undefined;
+};
+
+const sanitizeContact = (value: unknown) => {
+  if (!isRecord(value)) return undefined;
+  const contact = {
+    phone: optionalStr(value.phone),
+    whatsapp: optionalStr(value.whatsapp),
+    viber: optionalStr(value.viber),
+    messenger: optionalStr(value.messenger),
+    email: optionalStr(value.email),
+  };
+  return Object.values(contact).some(Boolean) ? contact : undefined;
+};
+
 /**
  * Coerces untrusted input (IndexedDB, localStorage, bundled data) into a valid
  * `PalawanSpot`, or returns `null` when the record cannot be repaired.
@@ -161,8 +325,24 @@ export function sanitizeSpot(input: unknown): PalawanSpot | null {
       facebookUrl: safeUrl(social.facebookUrl),
       instagramUrl: safeUrl(social.instagramUrl),
       tiktokUrl: safeUrl(social.tiktokUrl),
+      youtubeUrl: safeUrl(social.youtubeUrl),
     },
     verification: sanitizeVerification(input.verification),
+
+    curatedBadge:
+      typeof input.curatedBadge === 'string'
+        ? oneOf(input.curatedBadge, CURATED_BADGES, "Editor's Pick")
+        : undefined,
+    priceTier:
+      typeof input.priceTier === 'string' ? oneOf(input.priceTier, PRICE_TIERS, '₱') : undefined,
+    hours: sanitizeHours(input.hours),
+    amenities: textList(input.amenities, 12, 40),
+    gallery: sanitizeMedia(input.gallery),
+    insiderTips: sanitizeTips(input.insiderTips),
+    faqs: sanitizeFaqs(input.faqs),
+    reviews: sanitizeReviews(input.reviews),
+    contact: sanitizeContact(input.contact),
+    extraLinks: sanitizeLinks(input.extraLinks),
   };
 }
 

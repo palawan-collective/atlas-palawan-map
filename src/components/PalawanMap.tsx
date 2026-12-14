@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { ExternalLink, Layers, Maximize2, ShieldCheck, WifiOff } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
+import { collectContactLinks, getOpenStatus, getPriceTier } from '../utils/spotDisplay';
 import { HubId, MapLayerStyle, PalawanSpot, SpotCategory } from '../types/palawan';
 
 /**
@@ -386,10 +387,18 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
       verified.textContent = `✓ ${spot.verification.authority}`;
       wrapper.appendChild(verified);
 
-      const coords = document.createElement('div');
-      coords.className = 'text-[11px] font-mono text-slate-300 mt-1';
-      coords.textContent = `${spot.lat.toFixed(4)}° N, ${spot.lng.toFixed(4)}° E · ${spot.rating.toFixed(1)} ★`;
-      wrapper.appendChild(coords);
+      const status = getOpenStatus(spot);
+      const tier = getPriceTier(spot);
+      const facts = document.createElement('div');
+      facts.className = 'text-[11px] text-slate-300 mt-1';
+      facts.textContent = [
+        spot.rating > 0 ? `${spot.rating.toFixed(1)} ★` : null,
+        tier,
+        status.label,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      wrapper.appendChild(facts);
 
       const actions = document.createElement('div');
       actions.className = 'mt-3 flex flex-wrap items-center gap-1.5';
@@ -399,7 +408,7 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
         detailBtn.type = 'button';
         detailBtn.className =
           'px-2.5 py-1 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer';
-        detailBtn.textContent = 'Open Card';
+        detailBtn.textContent = 'Details';
         detailBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           onOpenDetailRef.current?.(spot);
@@ -415,27 +424,19 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
       });
       actions.appendChild(toggleBtn);
 
-      if (spot.bookingLinks.officialUrl) {
-        const officialLink = document.createElement('a');
-        officialLink.href = spot.bookingLinks.officialUrl;
-        officialLink.target = '_blank';
-        officialLink.rel = 'noopener noreferrer';
-        officialLink.className =
-          'px-2.5 py-1 rounded-full bg-[#132B4D] hover:bg-[#193863] text-slate-100 border border-white/12 text-[11px] font-semibold no-underline';
-        officialLink.textContent = spot.bookingLinks.officialLabel || 'Official Site';
-        actions.appendChild(officialLink);
-      }
-
-      if (spot.bookingLinks.bookingComUrl) {
-        const bookingLink = document.createElement('a');
-        bookingLink.href = spot.bookingLinks.bookingComUrl;
-        bookingLink.target = '_blank';
-        bookingLink.rel = 'noopener noreferrer';
-        bookingLink.className =
-          'px-2.5 py-1 rounded-full bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/25 text-[11px] font-semibold no-underline';
-        bookingLink.textContent = 'Booking.com';
-        actions.appendChild(bookingLink);
-      }
+      // Flexible links: whatever the admin has attached, in order.
+      collectContactLinks(spot)
+        .slice(0, 4)
+        .forEach((link) => {
+          const anchor = document.createElement('a');
+          anchor.href = link.url;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+          anchor.className =
+            'px-2.5 py-1 rounded-full bg-[#132B4D] hover:bg-[#193863] text-slate-100 border border-white/12 text-[11px] font-semibold no-underline';
+          anchor.textContent = link.label;
+          actions.appendChild(anchor);
+        });
 
       wrapper.appendChild(actions);
 

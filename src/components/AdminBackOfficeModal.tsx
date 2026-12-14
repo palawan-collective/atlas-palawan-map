@@ -17,7 +17,20 @@ import {
 import { useDialog } from '../hooks/useDialog';
 import { useMediaSrc } from '../hooks/useMediaSrc';
 import { PALAWAN_HUBS } from '../data/palawanData';
-import { HubId, PalawanSpot, SpotCategory, VerificationProvenance } from '../types/palawan';
+import {
+  CuratedBadge,
+  HubId,
+  PalawanSpot,
+  PriceTier,
+  SpotCategory,
+  SpotFaq,
+  SpotLink,
+  SpotLinkKind,
+  SpotMedia,
+  SpotReview,
+  VerificationProvenance,
+} from '../types/palawan';
+import { LINK_KIND_LABEL } from './LinkIcon';
 import {
   MAX_MEDIA_BYTES,
   MAX_VIDEO_BYTES,
@@ -43,6 +56,26 @@ const HUB_DEFAULT_COORDS: Record<Exclude<HubId, 'all'>, { name: string; lat: num
   'port-barton': { name: 'Port Barton', lat: 10.495, lng: 119.225 },
   'el-nido': { name: 'El Nido', lat: 11.195, lng: 119.365 },
   coron: { name: 'Coron', lat: 11.94, lng: 120.18 },
+};
+
+const CURATED_BADGES: CuratedBadge[] = ["Editor's Pick", 'Hidden Gem', 'Local Favourite', 'New'];
+const PRICE_TIERS: PriceTier[] = ['₱', '₱₱', '₱₱₱', '₱₱₱₱'];
+const LINK_KINDS = Object.keys(LINK_KIND_LABEL) as SpotLinkKind[];
+
+const uid = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+const inputClass =
+  'w-full px-3 py-2 rounded-xl bg-[#132B4D] border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2DD4BF]';
+const selectClass = `${inputClass} [color-scheme:dark]`;
+const labelClass = 'block text-[11px] font-semibold text-slate-300 mb-1';
+const panelClass = 'bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-3';
+
+/** Gallery thumbnail that resolves an IndexedDB media key when present. */
+const GalleryThumb: React.FC<{ media: SpotMedia; alt: string }> = ({ media, alt }) => {
+  const src = useMediaSrc(media.mediaKey, media.url);
+  return (
+    <PalawanImage src={src} alt={media.alt || alt} theme="beach" className="h-full w-full" />
+  );
 };
 
 const CATEGORY_DEFAULTS: Record<SpotCategory, string> = {
@@ -118,6 +151,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [mediaBusy, setMediaBusy] = useState(false);
+  const [galleryUrlInput, setGalleryUrlInput] = useState('');
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -239,6 +273,49 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
         );
       } catch {
         reportFailure('That file could not be read. Try a different file.');
+      }
+    } finally {
+      setMediaBusy(false);
+    }
+  };
+
+  /** Adds a gallery image, stored in the media store when possible. */
+  const addGalleryImage = async (file: File) => {
+    if (!draft) return;
+    if (file.size > MAX_MEDIA_BYTES) {
+      reportFailure(
+        `That image is ${formatMb(file.size)}. The limit is ${formatMb(MAX_MEDIA_BYTES)}.`
+      );
+      return;
+    }
+    setMediaBusy(true);
+    try {
+      const key = await saveMediaBlob(file, file.name);
+      setDraft((current) =>
+        current
+          ? {
+              ...current,
+              gallery: [...(current.gallery ?? []), { id: uid('media'), url: '', mediaKey: key }],
+            }
+          : current
+      );
+      showToast(`Added "${file.name}" to the gallery.`);
+    } catch (error) {
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        setDraft((current) =>
+          current
+            ? {
+                ...current,
+                gallery: [...(current.gallery ?? []), { id: uid('media'), url: dataUrl }],
+              }
+            : current
+        );
+        reportFailure(
+          error instanceof Error ? error.message : 'Stored in this session only.'
+        );
+      } catch {
+        reportFailure('That image could not be read.');
       }
     } finally {
       setMediaBusy(false);
@@ -913,7 +990,552 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   </div>
                 </div>
 
-                {/* Booking Links & Provenance */}
+                {/* Card presentation */}
+                <div className={panelClass}>
+                  <div className="text-xs font-bold text-white">Card Presentation</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className={labelClass}>Curated badge</label>
+                      <select
+                        value={draft.curatedBadge ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            curatedBadge: (e.target.value || undefined) as CuratedBadge | undefined,
+                          })
+                        }
+                        className={selectClass}
+                      >
+                        <option value="">Auto</option>
+                        {CURATED_BADGES.map((badge) => (
+                          <option key={badge} value={badge}>
+                            {badge}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>Price tier</label>
+                      <select
+                        value={draft.priceTier ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            priceTier: (e.target.value || undefined) as PriceTier | undefined,
+                          })
+                        }
+                        className={selectClass}
+                      >
+                        <option value="">Auto from rate</option>
+                        {PRICE_TIERS.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelClass}>Message / call number</label>
+                      <input
+                        type="tel"
+                        value={draft.contact?.phone ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contact: { ...draft.contact, phone: e.target.value || undefined },
+                          })
+                        }
+                        placeholder="+63 917 ..."
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Amenities (comma separated)</label>
+                    <input
+                      type="text"
+                      value={(draft.amenities ?? []).join(', ')}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          amenities: e.target.value
+                            .split(',')
+                            .map((a) => a.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                      placeholder="Beachfront, Boat dock, Restaurant"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Insider tips (one per line)</label>
+                    <textarea
+                      rows={3}
+                      value={(draft.insiderTips ?? []).join('\n')}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          insiderTips: e.target.value
+                            .split('\n')
+                            .map((t) => t.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                      placeholder="Enter before 08:00 to beat the crowds."
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.hours)}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            hours: e.target.checked
+                              ? {
+                                  mon: { open: '08:00', close: '17:00' },
+                                  tue: { open: '08:00', close: '17:00' },
+                                  wed: { open: '08:00', close: '17:00' },
+                                  thu: { open: '08:00', close: '17:00' },
+                                  fri: { open: '08:00', close: '17:00' },
+                                  sat: { open: '08:00', close: '17:00' },
+                                  sun: { open: '08:00', close: '17:00' },
+                                }
+                              : undefined,
+                          })
+                        }
+                        className="rounded border-white/25 accent-[#0D9488]"
+                      />
+                      <span>Publish opening hours (drives the live open/closed badge)</span>
+                    </label>
+                    {draft.hours && (
+                      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((day) => (
+                          <div key={day} className="flex items-center gap-1.5">
+                            <span className="w-9 shrink-0 text-[10px] uppercase text-slate-400">
+                              {day}
+                            </span>
+                            <input
+                              type="time"
+                              value={draft.hours?.[day]?.open ?? ''}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  hours: draft.hours
+                                    ? {
+                                        ...draft.hours,
+                                        [day]: e.target.value
+                                          ? {
+                                              open: e.target.value,
+                                              close: draft.hours[day]?.close ?? '17:00',
+                                            }
+                                          : null,
+                                      }
+                                    : undefined,
+                                })
+                              }
+                              className={`${inputClass} [color-scheme:dark]`}
+                            />
+                            <input
+                              type="time"
+                              value={draft.hours?.[day]?.close ?? ''}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  hours: draft.hours
+                                    ? {
+                                        ...draft.hours,
+                                        [day]: e.target.value
+                                          ? {
+                                              open: draft.hours[day]?.open ?? '08:00',
+                                              close: e.target.value,
+                                            }
+                                          : null,
+                                      }
+                                    : undefined,
+                                })
+                              }
+                              className={`${inputClass} [color-scheme:dark]`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Messaging channels */}
+                <div className={panelClass}>
+                  <div className="text-xs font-bold text-white">Messaging &amp; Contact</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {(
+                      [
+                        ['whatsapp', 'WhatsApp (number or link)'],
+                        ['viber', 'Viber (number)'],
+                        ['messenger', 'Messenger (handle or link)'],
+                        ['email', 'Email address'],
+                      ] as const
+                    ).map(([field, label]) => (
+                      <div key={field}>
+                        <label className={labelClass}>{label}</label>
+                        <input
+                          type="text"
+                          value={draft.contact?.[field] ?? ''}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              contact: { ...draft.contact, [field]: e.target.value || undefined },
+                            })
+                          }
+                          placeholder="Optional"
+                          className={inputClass}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Flexible links */}
+                <div className={panelClass}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-white">
+                      Extra links ({draft.extraLinks?.length ?? 0})
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          extraLinks: [
+                            ...(draft.extraLinks ?? []),
+                            { id: uid('link'), label: '', url: '', kind: 'booking' },
+                          ],
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add link</span>
+                    </button>
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-slate-400">
+                    Any platform, anytime — Klook, GetYourGuide, YouTube, a WhatsApp group, a tour
+                    operator. These appear on the card icon bar and in the detail drawer.
+                  </p>
+
+                  {(draft.extraLinks ?? []).length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-white/15 px-3 py-2 text-[11px] text-slate-400">
+                      No extra links yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {(draft.extraLinks ?? []).map((link, index) => (
+                        <div
+                          key={link.id}
+                          className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto_auto] gap-2 rounded-xl border border-white/10 bg-[#132B4D]/60 p-2"
+                        >
+                          <input
+                            type="text"
+                            value={link.label}
+                            aria-label={`Link ${index + 1} label`}
+                            onChange={(e) => {
+                              const next: SpotLink[] = [...(draft.extraLinks ?? [])];
+                              next[index] = { ...link, label: e.target.value };
+                              setDraft({ ...draft, extraLinks: next });
+                            }}
+                            placeholder="Label, e.g. Klook tour"
+                            className={inputClass}
+                          />
+                          <input
+                            type="url"
+                            value={link.url}
+                            aria-label={`Link ${index + 1} URL`}
+                            onChange={(e) => {
+                              const next: SpotLink[] = [...(draft.extraLinks ?? [])];
+                              next[index] = { ...link, url: e.target.value };
+                              setDraft({ ...draft, extraLinks: next });
+                            }}
+                            placeholder="https://..."
+                            className={inputClass}
+                          />
+                          <select
+                            value={link.kind}
+                            aria-label={`Link ${index + 1} type`}
+                            onChange={(e) => {
+                              const next: SpotLink[] = [...(draft.extraLinks ?? [])];
+                              next[index] = { ...link, kind: e.target.value as SpotLinkKind };
+                              setDraft({ ...draft, extraLinks: next });
+                            }}
+                            className={selectClass}
+                          >
+                            {LINK_KINDS.map((kind) => (
+                              <option key={kind} value={kind}>
+                                {LINK_KIND_LABEL[kind]}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            aria-label={`Remove link ${index + 1}`}
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                extraLinks: (draft.extraLinks ?? []).filter((l) => l.id !== link.id),
+                              })
+                            }
+                            className="grid h-9 w-9 place-items-center rounded-xl border border-white/12 text-slate-300 hover:text-rose-300"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Gallery */}
+                <div className={panelClass}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-white">
+                      Gallery ({draft.gallery?.length ?? 0})
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const input = document.createElement('input');
+                        input.type = 'file';
+                        input.accept = 'image/*';
+                        input.onchange = () => {
+                          const file = input.files?.[0];
+                          if (file) void addGalleryImage(file);
+                        };
+                        input.click();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>Upload</span>
+                    </button>
+                  </div>
+
+                  <div className="flex gap-1.5">
+                    <input
+                      type="url"
+                      value={galleryUrlInput}
+                      onChange={(e) => setGalleryUrlInput(e.target.value)}
+                      placeholder="Or paste an image URL and press Add"
+                      className={inputClass}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!galleryUrlInput.trim()) return;
+                        setDraft({
+                          ...draft,
+                          gallery: [
+                            ...(draft.gallery ?? []),
+                            { id: uid('media'), url: galleryUrlInput.trim() },
+                          ],
+                        });
+                        setGalleryUrlInput('');
+                      }}
+                      className="shrink-0 rounded-xl bg-[#0D9488] px-3 text-[11px] font-semibold text-white"
+                    >
+                      Add
+                    </button>
+                  </div>
+
+                  {(draft.gallery ?? []).length > 0 && (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {(draft.gallery ?? []).map((image: SpotMedia) => (
+                        <div
+                          key={image.id}
+                          className="relative aspect-[4/3] overflow-hidden rounded-lg border border-white/12 bg-[#132B4D]"
+                        >
+                          <GalleryThumb media={image} alt={draft.name} />
+                          <button
+                            type="button"
+                            aria-label="Remove gallery image"
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                gallery: (draft.gallery ?? []).filter((g) => g.id !== image.id),
+                              })
+                            }
+                            className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-[#071426]/85 text-white hover:text-rose-300"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* FAQs */}
+                <div className={panelClass}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-white">FAQs ({draft.faqs?.length ?? 0})</div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          faqs: [...(draft.faqs ?? []), { id: uid('faq'), question: '', answer: '' }],
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add FAQ</span>
+                    </button>
+                  </div>
+                  {(draft.faqs ?? []).map((faq: SpotFaq, index) => (
+                    <div key={faq.id} className="space-y-2 rounded-xl border border-white/10 bg-[#132B4D]/60 p-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={faq.question}
+                          aria-label={`FAQ ${index + 1} question`}
+                          onChange={(e) => {
+                            const next: SpotFaq[] = [...(draft.faqs ?? [])];
+                            next[index] = { ...faq, question: e.target.value };
+                            setDraft({ ...draft, faqs: next });
+                          }}
+                          placeholder="Question"
+                          className={inputClass}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Remove FAQ ${index + 1}`}
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              faqs: (draft.faqs ?? []).filter((f) => f.id !== faq.id),
+                            })
+                          }
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/12 text-slate-300 hover:text-rose-300"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={faq.answer}
+                        aria-label={`FAQ ${index + 1} answer`}
+                        onChange={(e) => {
+                          const next: SpotFaq[] = [...(draft.faqs ?? [])];
+                          next[index] = { ...faq, answer: e.target.value };
+                          setDraft({ ...draft, faqs: next });
+                        }}
+                        placeholder="Answer"
+                        className={inputClass}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Reviews */}
+                <div className={panelClass}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-white">
+                      Traveler notes ({draft.reviews?.length ?? 0})
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          reviews: [
+                            ...(draft.reviews ?? []),
+                            { id: uid('review'), author: '', role: '', rating: 5, date: '', note: '' },
+                          ],
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-[#132B4D] px-3 py-1.5 text-[11px] font-semibold text-white border border-white/12 hover:bg-[#193863]"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add note</span>
+                    </button>
+                  </div>
+                  {(draft.reviews ?? []).map((review: SpotReview, index) => (
+                    <div key={review.id} className="space-y-2 rounded-xl border border-white/10 bg-[#132B4D]/60 p-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto_auto] gap-2">
+                        <input
+                          type="text"
+                          value={review.author}
+                          aria-label={`Review ${index + 1} author`}
+                          onChange={(e) => {
+                            const next: SpotReview[] = [...(draft.reviews ?? [])];
+                            next[index] = { ...review, author: e.target.value };
+                            setDraft({ ...draft, reviews: next });
+                          }}
+                          placeholder="Author"
+                          className={inputClass}
+                        />
+                        <input
+                          type="text"
+                          value={review.role ?? ''}
+                          aria-label={`Review ${index + 1} role`}
+                          onChange={(e) => {
+                            const next: SpotReview[] = [...(draft.reviews ?? [])];
+                            next[index] = { ...review, role: e.target.value };
+                            setDraft({ ...draft, reviews: next });
+                          }}
+                          placeholder="Local guide, guest, ..."
+                          className={inputClass}
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={5}
+                          step={0.5}
+                          value={review.rating}
+                          aria-label={`Review ${index + 1} rating`}
+                          onChange={(e) => {
+                            const next: SpotReview[] = [...(draft.reviews ?? [])];
+                            next[index] = { ...review, rating: Number(e.target.value) };
+                            setDraft({ ...draft, reviews: next });
+                          }}
+                          className={`${inputClass} w-20`}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Remove review ${index + 1}`}
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              reviews: (draft.reviews ?? []).filter((r) => r.id !== review.id),
+                            })
+                          }
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/12 text-slate-300 hover:text-rose-300"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={review.note}
+                        aria-label={`Review ${index + 1} note`}
+                        onChange={(e) => {
+                          const next: SpotReview[] = [...(draft.reviews ?? [])];
+                          next[index] = { ...review, note: e.target.value };
+                          setDraft({ ...draft, reviews: next });
+                        }}
+                        placeholder="What did they say?"
+                        className={inputClass}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Booking Links &amp; Verification Provenance */}
                 <div className="bg-[#0D1F38] rounded-2xl p-4 border border-white/12 space-y-3">
                   <div className="text-xs font-bold text-white">
                     Booking Links &amp; Verification Provenance
