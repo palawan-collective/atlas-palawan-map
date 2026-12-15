@@ -13,7 +13,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { HERO_IMAGES, PALAWAN_HUBS } from '../data/palawanData';
-import { FilterTab, HubId, PalawanSpot, TripSettings } from '../types/palawan';
+import { EditorialConfig, FilterTab, HubId, PalawanSpot, TripSettings } from '../types/palawan';
 import { PalawanImage } from './PalawanImage';
 import { ICON_ACTION, ICON_META, ICON_STROKE, SECTION_LABEL } from './ui/glass';
 
@@ -26,6 +26,7 @@ interface HeroBannerProps {
   tripSettings: TripSettings;
   onUpdateTripSettings: (patch: Partial<TripSettings>) => void;
   onSearchSubmit: () => void;
+  editorialConfig?: EditorialConfig;
 }
 
 type CategoryTab = { id: Exclude<FilterTab, 'all'>; label: string; icon: typeof Waves };
@@ -61,6 +62,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   tripSettings,
   onUpdateTripSettings,
   onSearchSubmit,
+  editorialConfig,
 }) => {
   /**
    * The hero is chosen by the hub you are browsing — never at random and never
@@ -173,7 +175,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             />
             <span className="tabular-nums">29°C</span>
             <span className="text-[#64748B]">·</span>
-            Dec–May Peak Season
+            {editorialConfig?.seasonNote || 'Dec–May Peak Season'}
           </span>
         </motion.div>
 
@@ -195,6 +197,17 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             Princesa, Port Barton, El Nido, and Coron—complete with open-source GPS maps, direct
             booking links, and offline itinerary exports.
           </p>
+
+          {editorialConfig?.heroDispatchLabel && (
+            <a
+              href="#stories"
+              className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-[11.5px] font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.12] hover:text-white"
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
+              <span className="min-w-0 truncate">{editorialConfig.heroDispatchLabel}</span>
+              <ArrowRight size={13} strokeWidth={ICON_STROKE} className="shrink-0 text-[#7DD3FC]" />
+            </a>
+          )}
         </motion.div>
         </div>
 

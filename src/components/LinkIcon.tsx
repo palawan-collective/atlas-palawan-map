@@ -3,6 +3,7 @@ import {
   AtSign,
   BedDouble,
   Globe,
+  Home,
   MapPin,
   MessageCircle,
   Phone,
@@ -14,6 +15,7 @@ import { FacebookIcon, InstagramIcon, TikTokIcon, ViberIcon, YouTubeIcon } from 
 
 interface LinkIconProps {
   kind: SpotLinkKind;
+  label?: string;
   size?: number;
   className?: string;
 }
@@ -22,7 +24,7 @@ interface LinkIconProps {
  * Maps a link kind to its glyph: Lucide UI icons at a consistent 1.75 stroke
  * for generic actions, monochrome brand SVGs for social platforms.
  */
-export const LinkIcon: React.FC<LinkIconProps> = ({ kind, size = 16, className }) => {
+export const LinkIcon: React.FC<LinkIconProps> = ({ kind, label, size = 16, className }) => {
   const lucide = { size, strokeWidth: 1.75, className } as const;
 
   switch (kind) {
@@ -44,8 +46,12 @@ export const LinkIcon: React.FC<LinkIconProps> = ({ kind, size = 16, className }
       return <Phone {...lucide} />;
     case 'email':
       return <AtSign {...lucide} />;
-    case 'booking':
+    case 'booking': {
+      const lower = (label ?? '').toLowerCase();
+      if (lower.includes('airbnb')) return <Home {...lucide} />;
+      if (lower.includes('agoda')) return <Ticket {...lucide} />;
       return <BedDouble {...lucide} />;
+    }
     case 'maps':
       return <MapPin {...lucide} />;
     case 'website':

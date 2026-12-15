@@ -117,6 +117,12 @@ export interface VerificationProvenance {
   bookingVerified: boolean;
   lastChecked: string;
   fieldNote: string;
+  /** Official DOT accreditation, LGU permit, or UNESCO parcel ID for human/agent verification. */
+  permitOrAccreditationId?: string;
+  /** Direct official registry or source URL where humans and agents can confirm legitimacy. */
+  verificationSourceUrl?: string;
+  /** Human editor or field inspector who completed the audit. */
+  verifiedBy?: string;
   /**
    * Where `rating` / `reviewCount` came from. When this is absent the figures
    * are treated as an editorial assessment and are **withheld** from all
@@ -200,6 +206,53 @@ export interface PalawanSpot {
   bookingLinks: BookingLinks;
   socialLinks?: SocialLinks;
   verification: VerificationProvenance;
+}
+
+export type StoryCategory =
+  | 'field-dispatch'
+  | 'business-spotlight'
+  | 'conservation'
+  | 'route-guide';
+
+export interface IslandStory {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: StoryCategory;
+  hub: HubId;
+  authorName: string;
+  authorRole: string;
+  publishedAt: string;
+  readTimeMinutes: number;
+  featured: boolean;
+  coverImageUrl: string;
+  coverMediaKey?: string;
+  body: string;
+  linkedSpotIds: string[];
+}
+
+export type PulseKind = 'event' | 'advisory' | 'opening' | 'seasonal';
+
+export type PulseStatus = 'live' | 'upcoming' | 'advisory';
+
+export interface IslandPulseItem {
+  id: string;
+  title: string;
+  kind: PulseKind;
+  status: PulseStatus;
+  hub: HubId;
+  timeframe: string;
+  locationLabel: string;
+  summary: string;
+  linkedSpotId?: string;
+  actionLabel?: string;
+  actionUrl?: string;
+  verifiedBy: string;
+}
+
+export interface EditorialConfig {
+  heroDispatchLabel: string;
+  seasonNote: string;
 }
 
 export interface ItineraryItem {

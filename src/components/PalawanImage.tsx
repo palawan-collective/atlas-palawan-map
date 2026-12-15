@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useMediaSrc } from '../hooks/useMediaSrc';
 import { SpotCategory } from '../types/palawan';
 
 interface PalawanImageProps {
   src: string;
+  mediaKey?: string;
   alt: string;
   theme?: SpotCategory;
   className?: string;
@@ -44,17 +46,24 @@ const THEME_PALETTES: Record<SpotCategory, { bg1: string; bg2: string; water: st
 
 export const PalawanImage: React.FC<PalawanImageProps> = ({
   src,
+  mediaKey,
   alt,
   theme = 'lagoon',
   className = '',
   eager = false,
   focalPoint = '50% 50%',
 }) => {
+  const resolvedSrc = useMediaSrc(mediaKey, src);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const palette = THEME_PALETTES[theme];
 
-  if (failed || !src) {
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(false);
+  }, [resolvedSrc]);
+
+  if (failed || !resolvedSrc) {
     return (
       <div
         className={`relative overflow-hidden select-none ${className}`}
@@ -114,7 +123,7 @@ export const PalawanImage: React.FC<PalawanImageProps> = ({
         />
       )}
       <img
-        src={src}
+        src={resolvedSrc}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={eager ? 'eager' : 'lazy'}

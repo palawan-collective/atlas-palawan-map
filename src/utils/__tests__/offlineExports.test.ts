@@ -203,4 +203,35 @@ describe('machine-readable exports', () => {
     );
     expect(graph.numberOfItems).toBe(PALAWAN_SPOTS.length);
   });
+
+  it('exports accreditation IDs, audit source links, and agent booking readiness', () => {
+    const audited: PalawanSpot = {
+      ...stay,
+      verification: {
+        ...stay.verification,
+        registryKind: 'DOT-Accredited Stay',
+        bookingVerified: true,
+        permitOrAccreditationId: 'DOT-R4B-HTL-2026-019',
+        verificationSourceUrl: 'https://tourism.gov.ph/accredited/019',
+        verifiedBy: 'DOT MIMAROPA Directory',
+      },
+    };
+    const geojson = buildGeoJsonFeatureCollection([audited]);
+    expect(geojson.features[0].properties).toMatchObject({
+      bookingReadyForAgents: true,
+      permitOrAccreditationId: 'DOT-R4B-HTL-2026-019',
+      verificationSourceUrl: 'https://tourism.gov.ph/accredited/019',
+      verifiedBy: 'DOT MIMAROPA Directory',
+    });
+
+    const graph = buildSchemaOrgGraph([audited]);
+    expect(graph.itemListElement[0].item).toMatchObject({
+      identifier: {
+        '@type': 'PropertyValue',
+        propertyID: 'DOT-Accredited Stay',
+        value: 'DOT-R4B-HTL-2026-019',
+      },
+      subjectOf: 'https://tourism.gov.ph/accredited/019',
+    });
+  });
 });

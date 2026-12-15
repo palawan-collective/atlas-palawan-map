@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Code2, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, Code2, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
 import { Currency, PalawanSpot } from '../types/palawan';
 import {
@@ -13,17 +13,21 @@ import { ICON_STROKE, SECTION_LABEL } from './ui/glass';
 interface AgentRegistryPanelProps {
   spots: PalawanSpot[];
   onFocusSpot: (spotId: string) => void;
+  onOpenDetail?: (spot: PalawanSpot) => void;
   currency: Currency;
 }
 
 type InspectorTab = 'registry' | 'geojson' | 'jsonld';
+type RegistryFilter = 'booking-verified' | 'stays' | 'attractions' | 'all';
 
 export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
   spots,
   onFocusSpot,
+  onOpenDetail,
   currency,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('registry');
+  const [registryFilter, setRegistryFilter] = useState<RegistryFilter>('booking-verified');
   // Registry cards page in four at a time so the section never becomes a wall.
   const [registryVisible, setRegistryVisible] = useState(4);
   const [copied, setCopied] = useState(false);
@@ -51,10 +55,27 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
     script.textContent = schemaOrgString;
   }, [schemaOrgString]);
 
-  const stayBusinesses = useMemo(
-    () => spots.filter((s) => s.category === 'resort' || s.category === 'eco-lodge'),
+  const bookingVerifiedCount = useMemo(
+    () => spots.filter((s) => s.verification.bookingVerified).length,
     [spots]
   );
+  const accreditedCount = useMemo(
+    () => spots.filter((s) => s.verification.registryKind !== 'Community-Curated Entry').length,
+    [spots]
+  );
+
+  const filteredDirectory = useMemo(() => {
+    switch (registryFilter) {
+      case 'booking-verified':
+        return spots.filter((s) => s.verification.bookingVerified);
+      case 'stays':
+        return spots.filter((s) => s.category === 'resort' || s.category === 'eco-lodge');
+      case 'attractions':
+        return spots.filter((s) => s.category === 'lagoon' || s.category === 'beach');
+      default:
+        return spots;
+    }
+  }, [spots, registryFilter]);
 
   const handleCopy = async () => {
     const payload = activeTab === 'geojson' ? geoJsonString : schemaOrgString;
@@ -72,24 +93,22 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="rounded-2xl border border-white/12 bg-[#080E1C]/85 p-5 text-[#F8FAFC] backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-8">
           {/* Header Row */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-white/10 min-w-0">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-white/10 min-w-0">
             <div className="min-w-0">
               <div className={`${SECTION_LABEL} inline-flex items-center gap-1.5`}>
                 <ShieldCheck size={14} strokeWidth={ICON_STROKE} className="shrink-0 text-[#7DD3FC]" />
-                <span>Human &amp; Agent Interoperability Layer</span>
+                <span>Human &amp; Agent Booking Verification Registry</span>
               </div>
               <h2 className="mt-2 font-display text-2xl sm:text-[34px] font-extrabold tracking-tight leading-[1.1] [text-wrap:balance]">
-                Transparent provenance &amp;{' '}
+                Legitimacy checks for travelers &amp;{' '}
                 <span className="font-editorial italic font-medium text-amber-300">
-                  machine-readable
-                </span>{' '}
-                provenance.
+                  autonomous agents.
+                </span>
               </h2>
               <p className="mt-2.5 text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Every place in this atlas carries a provenance record: the authority it was
-                checked against, where its coordinates came from, and when it was last reviewed.
-                The full catalog is exposed as Schema.org JSON-LD and RFC 7946 GeoJSON. Ratings
-                are only published as structured data when their source is recorded.
+                Verify permits, DOT/LGU accreditation, official booking channels, and GPS provenance
+                before you reserve. Every directory listing exports cleanly as Schema.org JSON-LD
+                and RFC 7946 GeoJSON with zero proprietary keys.
               </p>
             </div>
 
@@ -131,9 +150,37 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
             </div>
           </div>
 
+          {/* Summary Audit Counters */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 py-5 border-b border-white/10">
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
+                Booking Channels Verified
+              </div>
+              <div className="mt-1 font-display text-xl font-extrabold tabular-nums text-emerald-300">
+                {bookingVerifiedCount} / {spots.length}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
+                DOT / LGU / UNESCO Accredited
+              </div>
+              <div className="mt-1 font-display text-xl font-extrabold tabular-nums text-[#7DD3FC]">
+                {accreditedCount} Listings
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
+                Machine-Readable Graph
+              </div>
+              <div className="mt-1 font-display text-xl font-extrabold text-white">
+                Schema.org + GeoJSON
+              </div>
+            </div>
+          </div>
+
           {/* Tab Content */}
           {activeTab === 'registry' ? (
-            <div className="pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 min-w-0">
+            <div className="pt-7 grid grid-cols-1 lg:grid-cols-12 gap-8 min-w-0">
               {/* Left 5 Cols: Regional Tourism & Ancestral Authorities */}
               <div className="lg:col-span-5 space-y-4 min-w-0">
                 <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
@@ -169,11 +216,11 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
                 </div>
               </div>
 
-              {/* Right 7 Cols: Verified Hospitality Businesses */}
+              {/* Right 7 Cols: Verified Businesses & Tourist Locations */}
               <div className="lg:col-span-7 space-y-4 min-w-0">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-                    Verified Accommodations ({stayBusinesses.length})
+                    Verified Directory ({filteredDirectory.length})
                   </h3>
                   <button
                     type="button"
@@ -185,44 +232,80 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
                   </button>
                 </div>
 
-                {stayBusinesses.length === 0 ? (
+                {/* Filter buttons */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ['booking-verified', 'Booking Ready'],
+                      ['stays', 'Stays & Resorts'],
+                      ['attractions', 'Tours & Nature'],
+                      ['all', 'All Listings'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setRegistryFilter(id);
+                        setRegistryVisible(4);
+                      }}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                        registryFilter === id
+                          ? 'bg-white/20 text-white'
+                          : 'border border-white/10 bg-white/[0.04] text-[#94A3B8] hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {filteredDirectory.length === 0 ? (
                   <div className="rounded-xl border border-white/10 bg-white/[0.035] p-6 text-xs text-[#94A3B8]">
-                    No accommodations in the current filter—switch category to Resorts, Eco-Lodges,
-                    or All Types to inspect verified hospitality records.
+                    No directory entries match this verification filter.
                   </div>
                 ) : (
                   <div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {stayBusinesses.slice(0, registryVisible).map((stay) => (
+                      {filteredDirectory.slice(0, registryVisible).map((entry) => (
                         <SpotCard
-                          key={stay.id}
-                          spot={stay}
+                          key={entry.id}
+                          spot={entry}
                           currency={currency}
                           inTrip={false}
                           onToggleItinerary={() => {}}
                           onOpenDetail={() => {
-                            onFocusSpot(stay.id);
+                            if (onOpenDetail) {
+                              onOpenDetail(entry);
+                            } else {
+                              onFocusSpot(entry.id);
+                              document
+                                .getElementById('palawan-map-container')
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }
+                          }}
+                          onFocusSpot={(id) => {
+                            onFocusSpot(id);
                             document
                               .getElementById('palawan-map-container')
                               ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                           }}
-                          onFocusSpot={onFocusSpot}
                           variant="registry"
                         />
                       ))}
                     </div>
 
-                    {stayBusinesses.length > registryVisible && (
+                    {filteredDirectory.length > registryVisible && (
                       <div className="mt-3 flex flex-col items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setRegistryVisible((count) => count + 4)}
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3.5 text-[11.5px] font-semibold text-[#F8FAFC] transition-colors hover:bg-white/[0.12]"
                         >
-                          Show more stays
+                          Show more verified listings
                         </button>
                         <span className="text-[10.5px] tabular-nums text-[#64748B]">
-                          {Math.min(registryVisible, stayBusinesses.length)} of {stayBusinesses.length}
+                          {Math.min(registryVisible, filteredDirectory.length)} of {filteredDirectory.length}
                         </span>
                       </div>
                     )}
@@ -248,7 +331,7 @@ export const AgentRegistryPanel: React.FC<AgentRegistryPanelProps> = ({
                     onClick={handleCopy}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-[#7DD3FC]" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? <BadgeCheck className="w-3.5 h-3.5 text-[#7DD3FC]" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copied ? 'Copied' : 'Copy JSON'}</span>
                   </button>
 

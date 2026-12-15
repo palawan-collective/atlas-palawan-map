@@ -1,9 +1,14 @@
 import {
   CuratedBadge,
+  EditorialConfig,
   HubId,
+  IslandPulseItem,
+  IslandStory,
   OpeningHours,
   PalawanSpot,
   PriceTier,
+  PulseKind,
+  PulseStatus,
   RegistryKind,
   SpotCategory,
   SpotFaq,
@@ -11,9 +16,21 @@ import {
   SpotLinkKind,
   SpotMedia,
   SpotReview,
+  StoryCategory,
   TripSettings,
   VerificationProvenance,
 } from '../types/palawan';
+
+const STORY_CATEGORIES: ReadonlyArray<StoryCategory> = [
+  'field-dispatch',
+  'business-spotlight',
+  'conservation',
+  'route-guide',
+];
+
+const PULSE_KINDS: ReadonlyArray<PulseKind> = ['event', 'advisory', 'opening', 'seasonal'];
+const PULSE_STATUSES: ReadonlyArray<PulseStatus> = ['live', 'upcoming', 'advisory'];
+const ALL_HUBS: ReadonlyArray<HubId> = ['all', 'puerto-princesa', 'port-barton', 'el-nido', 'coron'];
 
 const HUBS: ReadonlyArray<Exclude<HubId, 'all'>> = [
   'puerto-princesa',
@@ -120,6 +137,9 @@ const sanitizeVerification = (value: unknown): VerificationProvenance => {
     bookingVerified: bool(raw.bookingVerified, false),
     lastChecked: str(raw.lastChecked, ''),
     fieldNote: str(raw.fieldNote, ''),
+    permitOrAccreditationId: optionalStr(raw.permitOrAccreditationId),
+    verificationSourceUrl: safeUrl(raw.verificationSourceUrl),
+    verifiedBy: optionalStr(raw.verifiedBy),
     ratingSource,
     ratingsVerified: bool(raw.ratingsVerified, false) && Boolean(ratingSource),
   };
@@ -298,7 +318,7 @@ export function sanitizeSpot(input: unknown): PalawanSpot | null {
     categoryLabel: str(input.categoryLabel, 'Palawan Stop'),
     lat,
     lng,
-    rating: clamp(num(input.rating, 4.5), 1, 5),
+    rating: clamp(num(input.rating, 0), 0, 5),
     reviewCount: Math.max(0, Math.round(num(input.reviewCount, 0))),
     description: str(input.description),
     highlights,
@@ -419,4 +439,87 @@ export function sanitizeItinerary(input: unknown, knownSpotIds: ReadonlySet<stri
   }
 
   return items;
+}
+
+export function sanitizeStory(input: unknown): IslandStory | null {
+  if (!isRecord(input)) return null;
+  const id = optionalStr(input.id);
+  const title = optionalStr(input.title);
+  if (!id || !title) return null;
+
+  return {
+    id,
+    title: title.slice(0, 140),
+    subtitle: str(input.subtitle).slice(0, 280),
+    category: oneOf(input.category, STORY_CATEGORIES, 'field-dispatch'),
+    hub: oneOf(input.hub, ALL_HUBS, 'all'),
+    authorName: str(input.authorName, 'Palawan Field Desk').slice(0, 80),
+    authorRole: str(input.authorRole, 'Editorial Team').slice(0, 80),
+    publishedAt: str(input.publishedAt, new Date().toISOString().slice(0, 10)).slice(0, 20),
+    readTimeMinutes: clamp(Math.round(num(input.readTimeMinutes, 4)), 1, 30),
+    featured: bool(input.featured, false),
+    coverImageUrl: str(input.coverImageUrl),
+    coverMediaKey: optionalStr(input.coverMediaKey),
+    body: str(input.body).slice(0, 6000),
+    linkedSpotIds: Array.from(new Set(textList(input.linkedSpotIds, 12, 80))),
+  };
+}
+
+export function sanitizeStoryList(input: unknown): IslandStory[] | null {
+  if (!Array.isArray(input)) return null;
+  const out: IslandStory[] = [];
+  const seen = new Set<string>();
+  for (const raw of input) {
+    const story = sanitizeStory(raw);
+    if (!story || seen.has(story.id)) continue;
+    seen.add(story.id);
+    out.push(story);
+  }
+  return out;
+}
+
+export function sanitizePulseItem(input: unknown): IslandPulseItem | null {
+  if (!isRecord(input)) return null;
+  const id = optionalStr(input.id);
+  const title = optionalStr(input.title);
+  if (!id || !title) return null;
+
+  return {
+    id,
+    title: title.slice(0, 140),
+    kind: oneOf(input.kind, PULSE_KINDS, 'advisory'),
+    status: oneOf(input.status, PULSE_STATUSES, 'live'),
+    hub: oneOf(input.hub, ALL_HUBS, 'all'),
+    timeframe: str(input.timeframe, 'Active now').slice(0, 80),
+    locationLabel: str(input.locationLabel, 'Palawan').slice(0, 120),
+    summary: str(input.summary).slice(0, 420),
+    linkedSpotId: optionalStr(input.linkedSpotId),
+    actionLabel: optionalStr(input.actionLabel)?.slice(0, 50),
+    actionUrl: safeUrl(input.actionUrl),
+    verifiedBy: str(input.verifiedBy, 'Palawan Field Desk').slice(0, 100),
+  };
+}
+
+export function sanitizePulseList(input: unknown): IslandPulseItem[] | null {
+  if (!Array.isArray(input)) return null;
+  const out: IslandPulseItem[] = [];
+  const seen = new Set<string>();
+  for (const raw of input) {
+    const item = sanitizePulseItem(raw);
+    if (!item || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
+export function sanitizeEditorialConfig(input: unknown): EditorialConfig | null {
+  if (!isRecord(input)) return null;
+  const heroDispatchLabel = optionalStr(input.heroDispatchLabel)?.trim();
+  const seasonNote = optionalStr(input.seasonNote)?.trim();
+  if (!heroDispatchLabel && !seasonNote) return null;
+  return {
+    heroDispatchLabel: (heroDispatchLabel ?? 'Amihan Dry Season · Live Permit & Ferry Advisories Active').slice(0, 140),
+    seasonNote: (seasonNote ?? 'Dec–May Peak Season').slice(0, 60),
+  };
 }
