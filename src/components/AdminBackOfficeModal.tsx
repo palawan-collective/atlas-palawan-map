@@ -1,16 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Check,
+  BadgeCheck,
+  BookOpen,
+  Compass,
   Eye,
   Film,
   Image as ImageIcon,
   MapPin,
   Pencil,
   Plus,
+  Radio,
   RotateCcw,
   Save,
   Search,
+  ShieldAlert,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -20,7 +25,10 @@ import { useMediaSrc } from '../hooks/useMediaSrc';
 import { PALAWAN_HUBS } from '../data/palawanData';
 import {
   CuratedBadge,
+  EditorialConfig,
   HubId,
+  IslandPulseItem,
+  IslandStory,
   PalawanSpot,
   PriceTier,
   SpotCategory,
@@ -31,6 +39,12 @@ import {
   SpotReview,
   VerificationProvenance,
 } from '../types/palawan';
+import {
+  FeaturedWorkspace,
+  PulseWorkspace,
+  StoriesWorkspace,
+} from './AdminEditorialWorkspaces';
+import { CATEGORY_ICON, CATEGORY_META } from './CategoryIcon';
 import { LINK_KIND_LABEL } from './LinkIcon';
 import { SpotCard } from './SpotCard';
 import { SpotDetailDrawer } from './SpotDetailDrawer';
@@ -42,6 +56,8 @@ import {
 } from '../utils/spotStorage';
 import { PalawanImage } from './PalawanImage';
 
+export type AdminWorkspaceTab = 'directory' | 'featured' | 'stories' | 'pulse';
+
 interface AdminBackOfficeModalProps {
   open: boolean;
   spots: PalawanSpot[];
@@ -50,6 +66,14 @@ interface AdminBackOfficeModalProps {
   onSaveSpot: (spot: PalawanSpot) => void;
   onDeleteSpot: (spotId: string) => void;
   onResetDefaults: () => void | Promise<void>;
+  stories: IslandStory[];
+  onSaveStory: (story: IslandStory) => void;
+  onDeleteStory: (storyId: string) => void;
+  pulseItems: IslandPulseItem[];
+  onSavePulse: (item: IslandPulseItem) => void;
+  onDeletePulse: (itemId: string) => void;
+  editorialConfig: EditorialConfig;
+  onSaveEditorialConfig: (config: EditorialConfig) => void;
   /** Optional host-level notification channel for failures. */
   onNotice?: (message: string) => void;
 }
@@ -103,7 +127,7 @@ function createBlankSpot(): PalawanSpot {
     rating: 0,
     reviewCount: 0,
     description: '',
-    highlights: ['Verified location', 'Open-source GPS pin'],
+    highlights: ['Curated Palawan stop', 'Open-source GPS pin'],
     bestTime: '08:00 AM – 04:00 PM',
     avgTemp: '29°C · Clear',
     duration: 'Half-day',
@@ -146,10 +170,20 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
   onSaveSpot,
   onDeleteSpot,
   onResetDefaults,
+  stories,
+  onSaveStory,
+  onDeleteStory,
+  pulseItems,
+  onSavePulse,
+  onDeletePulse,
+  editorialConfig,
+  onSaveEditorialConfig,
   onNotice,
 }) => {
+  const [workspace, setWorkspace] = useState<AdminWorkspaceTab>('directory');
   const [search, setSearch] = useState('');
   const [hubFilter, setHubFilter] = useState<HubId>('all');
+  const [verifyFilter, setVerifyFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [draft, setDraft] = useState<PalawanSpot | null>(null);
   const [highlightsText, setHighlightsText] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -173,6 +207,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
     if (initialEditSpotId) {
       const target = spots.find((s) => s.id === initialEditSpotId);
       if (target) {
+        setWorkspace('directory');
         setDraft(structuredClone(target));
         setHighlightsText(target.highlights.join(', '));
         return;
@@ -196,14 +231,19 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
     const q = search.trim().toLowerCase();
     return spots.filter((s) => {
       const matchHub = hubFilter === 'all' || s.hub === hubFilter;
+      const matchVerify =
+        verifyFilter === 'all' ||
+        (verifyFilter === 'verified'
+          ? s.verification.bookingVerified
+          : !s.verification.bookingVerified);
       const matchSearch =
         !q ||
         s.name.toLowerCase().includes(q) ||
         s.hubName.toLowerCase().includes(q) ||
         s.categoryLabel.toLowerCase().includes(q);
-      return matchHub && matchSearch;
+      return matchHub && matchVerify && matchSearch;
     });
-  }, [spots, hubFilter, search]);
+  }, [spots, hubFilter, verifyFilter, search]);
 
   if (!open) return null;
 
@@ -358,7 +398,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
       highlights: parsedHighlights.length > 0 ? parsedHighlights : ['Curated Palawan stop'],
       lat: draft.lat,
       lng: draft.lng,
-      rating: Number.isFinite(draft.rating) ? Math.min(5, Math.max(1, draft.rating)) : 0,
+      rating: Number.isFinite(draft.rating)
+        ? draft.rating <= 0
+          ? 0
+          : Math.min(5, Math.max(0.5, draft.rating))
+        : 0,
       reviewCount: Number.isFinite(draft.reviewCount) ? Math.max(0, draft.reviewCount) : 0,
       videoUrl: draft.videoUrl?.trim() || undefined,
       imageUrl: draft.imageUrl?.trim() || '',
@@ -389,61 +433,142 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
         className="flex h-[94vh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-t-[24px] border border-white/10 bg-[#080E1C] text-[#F8FAFC] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] sm:h-[88vh] sm:rounded-[24px]"
       >
         {/* Top Back-Office Header */}
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] bg-[#080E1C]/85 px-5 py-4 backdrop-blur-xl sm:px-6">
-          <div>
-            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#7DD3FC] font-semibold">
-              Back Office · No Login Mode
+        <header className="shrink-0 border-b border-white/[0.08] bg-[#080E1C]/85 px-5 py-3.5 backdrop-blur-xl sm:px-6 space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#7DD3FC] font-semibold">
+                Back Office · Curated Directory &amp; Editorial Studio
+              </div>
+              <h2 className="truncate font-display text-base sm:text-xl font-extrabold text-white">
+                Directory, Stories, Live Pulse &amp; Verification
+              </h2>
             </div>
-            <h2 className="font-display text-lg sm:text-xl font-extrabold text-white">
-              Location, Media &amp; Stay Manager
-            </h2>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(null);
+                  void Promise.resolve(onResetDefaults()).catch((error: unknown) =>
+                    reportFailure(
+                      error instanceof Error ? error.message : 'Could not reset the catalog.'
+                    )
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[#CBD5E1] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Reset to defaults</span>
+              </button>
+
+              {workspace === 'directory' && (
+                <button
+                  type="button"
+                  onClick={startCreate}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-slate-950 hover:bg-[#F1F5F9] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Location</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close Back Office"
+                className="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setDraft(null);
-                void Promise.resolve(onResetDefaults()).catch((error: unknown) =>
-                  reportFailure(
-                    error instanceof Error ? error.message : 'Could not reset the catalog.'
-                  )
-                );
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[#CBD5E1] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset to defaults</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={startCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-slate-950 hover:bg-[#F1F5F9] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Location</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Back Office"
-              className="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          {/* 4-Workspace Studio Tabs */}
+          <nav
+            aria-label="Admin Workspaces"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {(
+              [
+                {
+                  id: 'directory' as const,
+                  label: `Directory & Verification (${spots.length})`,
+                  Icon: Compass,
+                },
+                {
+                  id: 'featured' as const,
+                  label: `Featured & Hero (${spots.filter((s) => s.featuredInOffers).length})`,
+                  Icon: Sparkles,
+                },
+                {
+                  id: 'stories' as const,
+                  label: `Island Stories (${stories.length})`,
+                  Icon: BookOpen,
+                },
+                {
+                  id: 'pulse' as const,
+                  label: `Happening Now (${pulseItems.length})`,
+                  Icon: Radio,
+                },
+              ]
+            ).map(({ id, label, Icon }) => {
+              const active = workspace === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setWorkspace(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-white text-slate-950'
+                      : 'border border-white/10 bg-white/[0.04] text-[#CBD5E1] hover:bg-white/[0.1] hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </header>
 
         {statusMessage && (
           <div className="bg-white/20 text-white px-6 py-2 text-xs font-semibold flex items-center gap-2 shrink-0">
-            <Check className="w-4 h-4" />
+            <Save className="w-4 h-4 shrink-0 text-[#7DD3FC]" />
             <span>{statusMessage}</span>
           </div>
         )}
 
-        {/* Split Content: Left Catalog List + Right Editor Form */}
+        {workspace === 'featured' ? (
+          <FeaturedWorkspace
+            spots={spots}
+            editorialConfig={editorialConfig}
+            onSaveEditorialConfig={onSaveEditorialConfig}
+            onSaveSpot={onSaveSpot}
+            onEditSpotInDirectory={(spot) => {
+              startEdit(spot);
+              setWorkspace('directory');
+            }}
+            onToast={showToast}
+          />
+        ) : workspace === 'stories' ? (
+          <StoriesWorkspace
+            stories={stories}
+            spots={spots}
+            onSaveStory={onSaveStory}
+            onDeleteStory={onDeleteStory}
+            onToast={showToast}
+          />
+        ) : workspace === 'pulse' ? (
+          <PulseWorkspace
+            pulseItems={pulseItems}
+            spots={spots}
+            onSavePulse={onSavePulse}
+            onDeletePulse={onDeletePulse}
+            onToast={showToast}
+          />
+        ) : (
+        /* Split Content: Left Catalog List + Right Editor Form */
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
           {/* Catalog List Pane (hidden on mobile when editing a spot) */}
           <aside
@@ -491,6 +616,29 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   </button>
                 ))}
               </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['all', 'All Audit States'],
+                    ['verified', 'Booking Verified'],
+                    ['pending', 'Needs Audit'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setVerifyFilter(id)}
+                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold transition-colors ${
+                      verifyFilter === id
+                        ? 'bg-[#7DD3FC]/20 text-[#7DD3FC] border border-[#7DD3FC]/35'
+                        : 'bg-white/[0.03] text-[#94A3B8] border border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="scroll-pane flex-1 overflow-y-auto p-3 space-y-2">
@@ -511,11 +659,23 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                       <div className="w-16 h-14 rounded-xl overflow-hidden shrink-0 bg-white/[0.04] relative">
                         <PalawanImage
                           src={spot.imageUrl}
+                          mediaKey={spot.imageMediaKey}
                           alt={spot.name}
                           theme={spot.category}
                           className="w-full h-full"
                         />
-                        {spot.videoUrl && (
+                        <span
+                          className="absolute top-1 left-1 grid h-5 w-5 place-items-center rounded-full border border-white/80 text-white shadow-sm"
+                          style={{ backgroundColor: CATEGORY_META[spot.category].color }}
+                          title={CATEGORY_META[spot.category].label}
+                          aria-hidden="true"
+                        >
+                          {React.createElement(CATEGORY_ICON[spot.category], {
+                            size: 11,
+                            strokeWidth: 2,
+                          })}
+                        </span>
+                        {(spot.videoUrl || spot.videoMediaKey) && (
                           <span
                             title="Includes video"
                             className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-[#061224]/85 text-white flex items-center justify-center"
@@ -529,8 +689,21 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         <div className="text-[10px] font-semibold text-[#94A3B8] truncate">
                           {spot.hubName} · {spot.categoryLabel}
                         </div>
-                        <div className="font-display text-xs font-bold text-white truncate mt-0.5">
-                          {spot.name}
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <span className="font-display text-xs font-bold text-white truncate">
+                            {spot.name}
+                          </span>
+                          {spot.verification.bookingVerified ? (
+                            <BadgeCheck
+                              className="w-3.5 h-3.5 shrink-0 text-emerald-400"
+                              aria-label="Booking verified"
+                            />
+                          ) : (
+                            <ShieldAlert
+                              className="w-3.5 h-3.5 shrink-0 text-amber-400"
+                              aria-label="Needs booking audit"
+                            />
+                          )}
                         </div>
                         <div className="font-mono-tech text-[10px] text-[#64748B] tabular-nums mt-0.5">
                           {spot.lat.toFixed(4)}°N, {spot.lng.toFixed(4)}°E
@@ -740,10 +913,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               ? ''
                               : draft.imageUrl
                           }
-                          onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
+                          onChange={(e) =>
+                            setDraft({ ...draft, imageUrl: e.target.value, imageMediaKey: undefined })
+                          }
                           placeholder={
                             draft.imageMediaKey || draft.imageUrl.startsWith('data:')
-                              ? 'Uploaded from device'
+                              ? 'Uploaded from device (paste URL to replace)'
                               : 'Or paste image URL...'
                           }
                           className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-[11px] text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
@@ -808,10 +983,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                               ? draft.videoUrl
                               : ''
                           }
-                          onChange={(e) => setDraft({ ...draft, videoUrl: e.target.value })}
+                          onChange={(e) =>
+                            setDraft({ ...draft, videoUrl: e.target.value, videoMediaKey: undefined })
+                          }
                           placeholder={
                             draft.videoMediaKey || draft.videoUrl?.startsWith('data:')
-                              ? 'Uploaded from device'
+                              ? 'Uploaded from device (paste URL to replace)'
                               : 'Or paste MP4/WebM URL...'
                           }
                           className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-[11px] text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
@@ -865,28 +1042,53 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
-                        Category
+                        Category &amp; Map Pin Icon
                       </label>
-                      <select
-                        value={draft.category}
-                        onChange={(e) => {
-                          const cat = e.target.value as SpotCategory;
-                          setDraft({
-                            ...draft,
-                            category: cat,
-                            categoryLabel: CATEGORY_DEFAULTS[cat],
-                          });
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white [color-scheme:dark] focus:outline-none focus:border-white/30"
-                      >
-                        <option value="lagoon">Hidden Lagoon</option>
-                        <option value="beach">Beach</option>
-                        <option value="resort">Resort</option>
-                        <option value="eco-lodge">Eco-Lodge</option>
-                      </select>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/25 text-white shadow-sm"
+                          style={{ backgroundColor: CATEGORY_META[draft.category].color }}
+                          title={`Map pin: ${CATEGORY_META[draft.category].label}`}
+                        >
+                          {React.createElement(CATEGORY_ICON[draft.category], {
+                            size: 16,
+                            strokeWidth: 2,
+                          })}
+                        </span>
+                        <select
+                          value={draft.category}
+                          onChange={(e) => {
+                            const cat = e.target.value as SpotCategory;
+                            setDraft({
+                              ...draft,
+                              category: cat,
+                              categoryLabel: CATEGORY_DEFAULTS[cat],
+                            });
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white [color-scheme:dark] focus:outline-none focus:border-white/30"
+                        >
+                          <option value="lagoon">Hidden Lagoon</option>
+                          <option value="beach">Beach</option>
+                          <option value="resort">Resort</option>
+                          <option value="eco-lodge">Eco-Lodge</option>
+                        </select>
+                      </div>
                     </div>
 
                     <div>
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        Category Tag Label
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.categoryLabel}
+                        onChange={(e) => setDraft({ ...draft, categoryLabel: e.target.value })}
+                        placeholder="e.g., Island Resort"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-white/30"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
                       <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Sub-location Label
                       </label>
@@ -956,12 +1158,12 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
-                      Rating (1–5)
+                      Rating (0–5)
                     </label>
                     <input
                       type="number"
                       step="0.1"
-                      min={1}
+                      min={0}
                       max={5}
                       value={draft.rating}
                       onChange={(e) => setDraft({ ...draft, rating: Number(e.target.value) })}
@@ -1759,6 +1961,7 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         <option value="DOT-Accredited Stay">DOT-Accredited Stay</option>
                         <option value="UNESCO / Protected Park">UNESCO / Protected Park</option>
                         <option value="Ancestral Domain / CADT">Ancestral Domain / CADT</option>
+                        <option value="Community-Curated Entry">Community-Curated Entry</option>
                       </select>
                     </div>
                     <div>
@@ -1794,6 +1997,144 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                         }
                         className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white [color-scheme:dark]"
                       />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        Permit / DOT Accreditation ID
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.verification.permitOrAccreditationId ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: {
+                              ...draft.verification,
+                              permitOrAccreditationId: e.target.value || undefined,
+                            },
+                          })
+                        }
+                        placeholder="e.g., DOT-R4B-00418-2026"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white placeholder:text-[#64748B]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        Official Verification Lookup URL
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.verification.verificationSourceUrl ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: {
+                              ...draft.verification,
+                              verificationSourceUrl: e.target.value || undefined,
+                            },
+                          })
+                        }
+                        placeholder="https://tourism.gov.ph/..."
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        Coordinate Source
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.verification.coordinateSource}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: {
+                              ...draft.verification,
+                              coordinateSource: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="e.g., OpenStreetMap + field GPS"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        Audited By (Human Editor)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.verification.verifiedBy ?? ''}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: {
+                              ...draft.verification,
+                              verifiedBy: e.target.value || undefined,
+                            },
+                          })
+                        }
+                        placeholder="e.g., Palawan Field Desk"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        Last Audited (YYYY-MM)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.verification.lastChecked}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: { ...draft.verification, lastChecked: e.target.value },
+                          })
+                        }
+                        placeholder="2026-12"
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-mono-tech text-white placeholder:text-[#64748B]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        Auditor Field Note (shown in Verification Passport)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.verification.fieldNote}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            verification: { ...draft.verification, fieldNote: e.target.value },
+                          })
+                        }
+                        placeholder="Notes on permits, seasonal safety, or direct booking legitimacy..."
+                        className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-[#64748B]"
+                      />
+                    </div>
+                    <div className="flex items-end pb-1.5">
+                      <label className="inline-flex items-start gap-2 text-xs font-semibold text-emerald-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draft.verification.bookingVerified === true}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              verification: {
+                                ...draft.verification,
+                                bookingVerified: e.target.checked,
+                              },
+                            })
+                          }
+                          className="mt-0.5 rounded border-white/25 accent-emerald-400"
+                        />
+                        <span>
+                          Booking channels verified (Legitimate for Humans &amp; Agents)
+                          <span className="block font-normal text-[10px] text-[#64748B]">
+                            Confirms official site &amp; OTA links belong to the accredited business.
+                          </span>
+                        </span>
+                      </label>
                     </div>
                     <div className="flex items-end pb-1.5">
                       <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#CBD5E1] cursor-pointer">
@@ -1840,9 +2181,10 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
             )}
           </section>
         </div>
+        )}
 
         {/* Live-preview drawer: the exact component used on the public site. */}
-        {previewTab !== 'card' || drawerOpen ? (
+        {workspace === 'directory' && (previewTab !== 'card' || drawerOpen) ? (
           <SpotDetailDrawer
             spot={drawerOpen ? draft : null}
             currency="USD"

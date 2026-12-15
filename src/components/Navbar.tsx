@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Briefcase,
-  Check,
   Compass,
   Globe,
   Menu,
@@ -28,19 +27,14 @@ interface NavLink {
 
 const NAV_LINKS: NavLink[] = [
   { label: 'Curated Places', href: '#highlights', sectionId: 'highlights' },
+  { label: 'Stories & Now', href: '#stories', sectionId: 'stories' },
   { label: 'Spatial Atlas', href: '#atlas', sectionId: 'atlas' },
   { label: 'Verified Registry', href: '#agent-specs', sectionId: 'agent-specs' },
-  { label: 'Map View', href: '#palawan-map-container', sectionId: 'palawan-map-container' },
 ];
-
-/** The last link only appears once the row has room (lg and up). */
-const LINK_BREAKPOINT: Record<string, string> = {
-  'palawan-map-container': 'hidden lg:flex',
-};
 
 /**
  * Slim single-row glass header. On mobile the wordmark, currency toggle, Trip
- * pill and menu button stay on one line; the links move into a small sheet.
+ * pill and menu button stay on one line; links and admin shortcut move cleanly into the sheet.
  */
 export const Navbar: React.FC<NavbarProps> = ({
   currency,
@@ -50,7 +44,32 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAdmin,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>('highlights');
   const nextCurrency: Currency = currency === 'USD' ? 'PHP' : 'USD';
+
+  // Keep desktop/mobile nav active state synced as the visitor scrolls.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const elements = NAV_LINKS.map((l) => document.getElementById(l.sectionId)).filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target.id) {
+          setActiveSection(visible.target.id);
+        }
+      },
+      { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.35] }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   // The sheet is mobile-only: close it when the viewport grows past md.
   useEffect(() => {
@@ -81,6 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Brand */}
           <a
             href="#top"
+            onClick={() => setActiveSection('highlights')}
             className="flex shrink-0 items-center gap-2 whitespace-nowrap"
             aria-label="Palawan Escape home"
           >
@@ -105,13 +125,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1"
           >
             {NAV_LINKS.map((link) => {
-              const isActive = link.sectionId === 'atlas';
+              const isActive = activeSection === link.sectionId;
               return (
                 <a
                   key={link.href}
                   href={link.href}
+                  onClick={() => setActiveSection(link.sectionId)}
                   aria-current={isActive ? 'true' : undefined}
-                  className={`${LINK_BREAKPOINT[link.sectionId] ?? 'flex'} relative whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                  className={`relative flex whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                     isActive
                       ? 'text-[#F8FAFC]'
                       : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]'
@@ -171,9 +192,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <SlidersHorizontal
                 size={ICON_META}
                 strokeWidth={ICON_STROKE}
-                className="shrink-0"
+                className="shrink-0 text-[#7DD3FC]"
               />
-              <span className="hidden lg:inline">Admin</span>
+              <span className="hidden md:inline">Back Office</span>
             </button>
 
             <button
@@ -217,29 +238,45 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={`${NAV_GLASS} mt-1.5 overflow-hidden rounded-2xl p-1.5 md:hidden`}
             >
               {NAV_LINKS.map((link) => {
-                const isActive = link.sectionId === 'atlas';
+                const isActive = activeSection === link.sectionId;
                 return (
                   <a
                     key={link.href}
                     href={link.href}
-                    onClick={() => setMenuOpen(false)}
+                    onClick={() => {
+                      setActiveSection(link.sectionId);
+                      setMenuOpen(false);
+                    }}
                     className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors ${
                       isActive
                         ? 'bg-white/[0.08] text-[#F8FAFC]'
                         : 'text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
-                    {link.label}
+                    <span>{link.label}</span>
                     {isActive && (
-                      <Check
-                        size={ICON_META}
-                        strokeWidth={ICON_STROKE}
-                        className="text-[#7DD3FC]"
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full bg-[#7DD3FC]"
                       />
                     )}
                   </a>
                 );
               })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenAdmin();
+                }}
+                className="mt-1 flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-white/[0.1]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <SlidersHorizontal size={15} strokeWidth={ICON_STROKE} className="text-[#7DD3FC]" />
+                  <span>Back Office &amp; Editorial CMS</span>
+                </span>
+              </button>
             </motion.nav>
           )}
         </AnimatePresence>

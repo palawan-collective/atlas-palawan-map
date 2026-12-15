@@ -373,6 +373,10 @@ export const buildGeoJsonFeatureCollection = (spots: PalawanSpot[]) => ({
       agodaUrl: spot.bookingLinks.agodaUrl ?? null,
       airbnbUrl: spot.bookingLinks.airbnbUrl ?? null,
       socialLinks: spot.socialLinks ?? null,
+      bookingReadyForAgents: spot.verification.bookingVerified,
+      permitOrAccreditationId: spot.verification.permitOrAccreditationId ?? null,
+      verificationSourceUrl: spot.verification.verificationSourceUrl ?? null,
+      verifiedBy: spot.verification.verifiedBy ?? null,
       verification: spot.verification,
     },
   })),
@@ -381,7 +385,7 @@ export const buildGeoJsonFeatureCollection = (spots: PalawanSpot[]) => ({
 export const buildSchemaOrgGraph = (spots: PalawanSpot[]) => ({
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: 'PALAWAN ESCAPE — Verified Palawan Beaches, Lagoons & Stays',
+  name: 'PALAWAN ESCAPE — Verified Palawan Directory, Lagoons & Stays',
   numberOfItems: spots.length,
   itemListElement: spots.map((spot, index) => ({
     '@type': 'ListItem',
@@ -396,6 +400,18 @@ export const buildSchemaOrgGraph = (spots: PalawanSpot[]) => ({
       url:
         spot.bookingLinks.officialUrl ||
         `https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lng}`,
+      ...(spot.verification.permitOrAccreditationId
+        ? {
+            identifier: {
+              '@type': 'PropertyValue',
+              propertyID: spot.verification.registryKind,
+              value: spot.verification.permitOrAccreditationId,
+            },
+          }
+        : {}),
+      ...(spot.verification.verificationSourceUrl
+        ? { subjectOf: spot.verification.verificationSourceUrl }
+        : {}),
       sameAs: [
         spot.bookingLinks.bookingComUrl,
         spot.bookingLinks.agodaUrl,

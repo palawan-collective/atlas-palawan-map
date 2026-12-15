@@ -15,8 +15,27 @@ import { SpotDetailDrawer } from './components/SpotDetailDrawer';
 import { Navbar } from './components/Navbar';
 import { PrintableItinerary } from './components/PrintableItinerary';
 import { SpatialAtlas } from './components/SpatialAtlas';
+import { StoriesAndPulseSection } from './components/StoriesAndPulseSection';
 import { PALAWAN_SPOTS } from './data/palawanData';
-import { FilterTab, HubId, ItineraryItem, PalawanSpot, TripSettings } from './types/palawan';
+import {
+  EditorialConfig,
+  FilterTab,
+  HubId,
+  IslandPulseItem,
+  IslandStory,
+  ItineraryItem,
+  PalawanSpot,
+  TripSettings,
+} from './types/palawan';
+import {
+  loadEditorialConfig,
+  loadIslandPulse,
+  loadIslandStories,
+  resetEditorialDefaults,
+  saveEditorialConfig,
+  saveIslandPulse,
+  saveIslandStories,
+} from './utils/editorialStorage';
 import { matchesDeterministicQuery } from './utils/search';
 import {
   deleteMediaBlob,
@@ -120,6 +139,12 @@ export default function App() {
     return saved ?? buildDefaultItinerary(BUNDLED_SPOT_IDS);
   });
 
+  const [stories, setStories] = useState<IslandStory[]>(() => loadIslandStories());
+  const [pulseItems, setPulseItems] = useState<IslandPulseItem[]>(() => loadIslandPulse());
+  const [editorialConfig, setEditorialConfig] = useState<EditorialConfig>(() =>
+    loadEditorialConfig()
+  );
+
   /* ---------------------------------------------------------------------- */
   /* Catalog hydration                                                       */
   /* ---------------------------------------------------------------------- */
@@ -161,6 +186,24 @@ export default function App() {
       showNotice('Your itinerary could not be saved in this browser.');
     }
   }, [itineraryItems, showNotice]);
+
+  useEffect(() => {
+    if (!saveIslandStories(stories)) {
+      showNotice('Island stories could not be saved in this browser.');
+    }
+  }, [stories, showNotice]);
+
+  useEffect(() => {
+    if (!saveIslandPulse(pulseItems)) {
+      showNotice('Island live bulletins could not be saved in this browser.');
+    }
+  }, [pulseItems, showNotice]);
+
+  useEffect(() => {
+    if (!saveEditorialConfig(editorialConfig)) {
+      showNotice('Homepage dispatch settings could not be saved in this browser.');
+    }
+  }, [editorialConfig, showNotice]);
 
   /* ---------------------------------------------------------------------- */
   /* Derived data                                                            */
@@ -245,15 +288,50 @@ export default function App() {
   const handleResetCatalog = useCallback(async () => {
     try {
       const restored = await resetSpotsCatalog();
+      const restoredEditorial = resetEditorialDefaults();
       setSpots(restored);
+      setStories(restoredEditorial.stories);
+      setPulseItems(restoredEditorial.pulse);
+      setEditorialConfig(restoredEditorial.config);
       setItineraryItems((prev) => prev.filter((item) => restored.some((s) => s.id === item.spotId)));
-      showNotice('Restored the default Palawan catalog.');
+      showNotice('Restored the default Palawan directory, stories, and live bulletins.');
     } catch (error) {
       showNotice(
         error instanceof Error ? error.message : 'Could not reset the catalog. Please try again.'
       );
     }
   }, [showNotice]);
+
+  const handleSaveStory = useCallback((updated: IslandStory) => {
+    setStories((prev) => {
+      const exists = prev.some((s) => s.id === updated.id);
+      return exists ? prev.map((s) => (s.id === updated.id ? updated : s)) : [updated, ...prev];
+    });
+  }, []);
+
+  const handleDeleteStory = useCallback(
+    (storyId: string) => {
+      const target = stories.find((s) => s.id === storyId);
+      setStories((prev) => prev.filter((s) => s.id !== storyId));
+      if (target?.coverMediaKey) void deleteMediaBlob(target.coverMediaKey);
+    },
+    [stories]
+  );
+
+  const handleSavePulse = useCallback((updated: IslandPulseItem) => {
+    setPulseItems((prev) => {
+      const exists = prev.some((p) => p.id === updated.id);
+      return exists ? prev.map((p) => (p.id === updated.id ? updated : p)) : [updated, ...prev];
+    });
+  }, []);
+
+  const handleDeletePulse = useCallback((itemId: string) => {
+    setPulseItems((prev) => prev.filter((p) => p.id !== itemId));
+  }, []);
+
+  const handleSaveEditorialConfig = useCallback((nextConfig: EditorialConfig) => {
+    setEditorialConfig(nextConfig);
+  }, []);
 
   const handleShowOnMap = useCallback((spot: PalawanSpot) => {
     setFocusedSpotId(spot.id);
@@ -318,6 +396,7 @@ export default function App() {
             tripSettings={tripSettings}
             onUpdateTripSettings={(patch) => setTripSettings((prev) => ({ ...prev, ...patch }))}
             onSearchSubmit={scrollToAtlas}
+            editorialConfig={editorialConfig}
           />
 
           <HighlightsBento
@@ -328,6 +407,15 @@ export default function App() {
             itineraryIds={itineraryIds}
             onToggleItinerary={handleToggleItinerary}
             onShowOnMap={handleShowOnMap}
+            onOpenDetail={(spot) => setDetailSpotId(spot.id)}
+          />
+
+          <StoriesAndPulseSection
+            stories={stories}
+            pulseItems={pulseItems}
+            spots={spots}
+            selectedHub={selectedHub}
+            onFocusSpot={handleShowOnMap}
             onOpenDetail={(spot) => setDetailSpotId(spot.id)}
           />
 
@@ -353,6 +441,7 @@ export default function App() {
             <AgentRegistryPanel
               spots={spots}
               onFocusSpot={setFocusedSpotId}
+              onOpenDetail={(spot) => setDetailSpotId(spot.id)}
               currency={tripSettings.currency}
             />
           </ErrorBoundary>
@@ -414,6 +503,14 @@ export default function App() {
             onSaveSpot={handleSaveCatalogSpot}
             onDeleteSpot={handleDeleteCatalogSpot}
             onResetDefaults={handleResetCatalog}
+            stories={stories}
+            onSaveStory={handleSaveStory}
+            onDeleteStory={handleDeleteStory}
+            pulseItems={pulseItems}
+            onSavePulse={handleSavePulse}
+            onDeletePulse={handleDeletePulse}
+            editorialConfig={editorialConfig}
+            onSaveEditorialConfig={handleSaveEditorialConfig}
             onNotice={showNotice}
           />
         </ErrorBoundary>

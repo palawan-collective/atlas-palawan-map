@@ -3,24 +3,20 @@ import { motion } from 'motion/react';
 import {
   ArrowRight,
   BadgeCheck,
-  BedDouble,
   Bookmark,
   CalendarCheck,
-  Check,
   ChevronRight,
   Clock,
   MapPin,
   Navigation,
-  Palmtree,
   Sparkles,
   Star,
-  Trees,
-  Waves,
 } from 'lucide-react';
-import { Currency, PalawanSpot, SpotCategory } from '../types/palawan';
+import { Currency, PalawanSpot } from '../types/palawan';
 import { formatCount, formatNightlyRate } from '../utils/currency';
 import {
   collectContactLinks,
+  collectSpotLinks,
   getAmenities,
   getCuratedBadge,
   getOpenStatus,
@@ -44,6 +40,7 @@ import {
   TEXT_MUTED,
   TEXT_PRIMARY,
 } from './ui/glass';
+import { CATEGORY_ICON, FeatureIcon } from './CategoryIcon';
 import { LinkIcon, LINK_KIND_LABEL } from './LinkIcon';
 import { PalawanImage } from './PalawanImage';
 
@@ -59,16 +56,6 @@ interface SpotCardProps {
   variant?: SpotCardVariant;
   index?: number;
 }
-
-const CATEGORY_ICON: Record<
-  SpotCategory,
-  React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>
-> = {
-  beach: Palmtree,
-  lagoon: Waves,
-  resort: BedDouble,
-  'eco-lodge': Trees,
-};
 
 const STATUS_DOT: Record<'open' | 'closed' | 'unknown', string> = {
   open: 'bg-emerald-400',
@@ -91,7 +78,7 @@ export const SpotCard: React.FC<SpotCardProps> = ({
   index = 0,
 }) => {
   const links = collectContactLinks(spot);
-  const primary = getPrimaryAction(spot, links);
+  const primary = getPrimaryAction(spot, collectSpotLinks(spot));
   const status = getOpenStatus(spot);
   const tier = getPriceTier(spot);
   const amenities = getAmenities(spot).slice(0, 3);
@@ -107,6 +94,7 @@ export const SpotCard: React.FC<SpotCardProps> = ({
         <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-[#0B1626]">
           <PalawanImage
             src={spot.imageUrl}
+            mediaKey={spot.imageMediaKey}
             alt={spot.name}
             theme={spot.category}
             className="h-full w-full"
@@ -168,9 +156,38 @@ export const SpotCard: React.FC<SpotCardProps> = ({
               {spot.verification.registryKind}
             </span>
           </div>
-          <div className={`mt-1.5 font-display text-sm font-bold ${TEXT_PRIMARY}`}>{spot.name}</div>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <span className={`truncate font-display text-sm font-bold ${TEXT_PRIMARY}`}>
+              {spot.name}
+            </span>
+            {spot.verification.bookingVerified && (
+              <BadgeCheck
+                size={14}
+                strokeWidth={2}
+                className="shrink-0 text-emerald-400"
+                aria-label="Booking channels verified"
+              />
+            )}
+          </div>
           <div className={`mt-0.5 truncate text-[11px] ${TEXT_MUTED}`}>
             {spot.verification.authority}
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px]">
+            <span
+              className={`font-semibold ${
+                spot.verification.bookingVerified ? 'text-emerald-300' : 'text-amber-300'
+              }`}
+            >
+              {spot.verification.bookingVerified ? 'Booking Verified' : 'Pending Audit'}
+            </span>
+            {spot.verification.permitOrAccreditationId && (
+              <span className="font-mono text-[#7DD3FC]">
+                ID: {spot.verification.permitOrAccreditationId}
+              </span>
+            )}
+            {spot.verification.lastChecked && (
+              <span className="text-[#64748B]">· {spot.verification.lastChecked}</span>
+            )}
           </div>
         </div>
 
@@ -194,7 +211,7 @@ export const SpotCard: React.FC<SpotCardProps> = ({
                   title={link.label}
                   className={SQUIRCLE}
                 >
-                  <LinkIcon kind={link.kind} size={16} />
+                  <LinkIcon kind={link.kind} label={link.label} size={16} />
                   <span className="sr-only">{LINK_KIND_LABEL[link.kind]}</span>
                 </a>
               ))}
@@ -241,6 +258,7 @@ export const SpotCard: React.FC<SpotCardProps> = ({
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0B1626]">
         <PalawanImage
           src={spot.imageUrl}
+          mediaKey={spot.imageMediaKey}
           alt={spot.name}
           theme={spot.category}
           className="h-full w-full transition-transform duration-500 ease-out group-hover/card:scale-[1.04]"
@@ -337,12 +355,12 @@ export const SpotCard: React.FC<SpotCardProps> = ({
           <span className="truncate">{spot.hubName}</span>
         </div>
 
-        <p className="mt-2 line-clamp-2 rounded-lg border-l-2 border-[#F59E0B]/45 bg-white/[0.03] py-1.5 pl-2.5 pr-2 text-[11.5px] italic leading-relaxed text-[#CBD5E1]">
+        <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[#CBD5E1]">
           {spot.description}
         </p>
       </div>
 
-      {/* Metadata rows + stat chips */}
+      {/* Metadata rows + contextual Lucide feature chips (zero checkmarks) */}
       <div className="space-y-1.5 px-3.5 pt-2.5 text-[11px]">
         <div className={`flex items-start gap-1.5 ${TEXT_MUTED}`}>
           <MapPin
@@ -373,11 +391,11 @@ export const SpotCard: React.FC<SpotCardProps> = ({
                 key={amenity}
                 className="inline-flex min-w-0 items-center gap-1 text-[10.5px] text-[#94A3B8]"
               >
-                <Check
+                <FeatureIcon
+                  label={amenity}
                   size={12}
-                  strokeWidth={2}
+                  strokeWidth={ICON_STROKE}
                   className="shrink-0 text-[#7DD3FC]"
-                  aria-hidden="true"
                 />
                 <span className="truncate">{amenity}</span>
               </span>
@@ -400,7 +418,7 @@ export const SpotCard: React.FC<SpotCardProps> = ({
               title={link.label}
               className={SQUIRCLE}
             >
-              <LinkIcon kind={link.kind} size={16} />
+              <LinkIcon kind={link.kind} label={link.label} size={16} />
               <span className="sr-only">{LINK_KIND_LABEL[link.kind]}</span>
             </a>
           ))}

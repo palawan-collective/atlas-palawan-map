@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PALAWAN_SPOTS, PALAWAN_HUBS } from '../../data/palawanData';
-import { sanitizeItinerary, sanitizeSpot, sanitizeSpotList, sanitizeTripSettings } from '../validate';
+import {
+  sanitizeEditorialConfig,
+  sanitizeItinerary,
+  sanitizePulseList,
+  sanitizeSpot,
+  sanitizeSpotList,
+  sanitizeStoryList,
+  sanitizeTripSettings,
+} from '../validate';
 
 const sample = PALAWAN_SPOTS[0];
 
@@ -65,6 +73,33 @@ describe('sanitizeSpot', () => {
       verification: { ...sample.verification, registryKind: 'Made Up Registry' },
     });
     expect(result?.verification.registryKind).toBe('Community-Curated Entry');
+  });
+
+  it('keeps valid booking audit fields and strips unsafe verification URLs', () => {
+    const valid = sanitizeSpot({
+      ...sample,
+      verification: {
+        ...sample.verification,
+        bookingVerified: true,
+        permitOrAccreditationId: 'DOT-R4B-2026-0812',
+        verificationSourceUrl: 'https://dot4b.tourism.gov.ph/registry/0812',
+        verifiedBy: 'DOT MIMAROPA Field Audit',
+      },
+    });
+    expect(valid?.verification.permitOrAccreditationId).toBe('DOT-R4B-2026-0812');
+    expect(valid?.verification.verificationSourceUrl).toBe(
+      'https://dot4b.tourism.gov.ph/registry/0812'
+    );
+    expect(valid?.verification.verifiedBy).toBe('DOT MIMAROPA Field Audit');
+
+    const unsafe = sanitizeSpot({
+      ...sample,
+      verification: {
+        ...sample.verification,
+        verificationSourceUrl: 'javascript:alert(1)',
+      },
+    });
+    expect(unsafe?.verification.verificationSourceUrl).toBeUndefined();
   });
 });
 
@@ -157,6 +192,64 @@ describe('bundled catalog integrity', () => {
     PALAWAN_SPOTS.forEach((spot) => {
       expect(spot.verification.ratingSource).toBeTruthy();
       expect(spot.verification.ratingsVerified).toBe(false);
+    });
+  });
+});
+
+describe('editorial sanitization', () => {
+  it('validates stories, clamps read time, and deduplicates story ids', () => {
+    const result = sanitizeStoryList([
+      {
+        id: 'story-1',
+        title: 'Dawn Patrol in Bacuit Bay',
+        subtitle: 'Timing the tides for quiet water.',
+        category: 'route-guide',
+        hub: 'el-nido',
+        authorName: 'Maya Santos',
+        authorRole: 'Field Editor',
+        publishedAt: '2026-12-01',
+        readTimeMinutes: 99,
+        featured: true,
+        coverImageUrl: 'https://example.org/cover.jpg',
+        body: 'Paragraph one.\n\nParagraph two.',
+        linkedSpotIds: ['en-big-lagoon', 'en-big-lagoon'],
+      },
+      { id: 'story-1', title: 'Duplicate should drop' },
+      { id: '', title: 'Missing id should drop' },
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result?.[0].readTimeMinutes).toBe(30);
+    expect(result?.[0].linkedSpotIds).toEqual(['en-big-lagoon']);
+  });
+
+  it('validates live island bulletins and drops unsafe action links', () => {
+    const result = sanitizePulseList([
+      {
+        id: 'pulse-1',
+        title: 'Coron Fast Ferry Dry-Season Morning Schedule',
+        kind: 'advisory',
+        status: 'live',
+        hub: 'coron',
+        timeframe: 'Daily 06:30–17:00',
+        locationLabel: 'Coron Town Pier',
+        summary: 'Confirm departure 45 minutes ahead.',
+        verifiedBy: 'Municipal Tourism Office',
+        actionUrl: 'javascript:alert(1)',
+      },
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result?.[0].actionUrl).toBeUndefined();
+    expect(result?.[0].status).toBe('live');
+  });
+
+  it('provides clean fallbacks for editorial hero config', () => {
+    const result = sanitizeEditorialConfig({
+      heroDispatchLabel: '  Live Dry Season Dispatch  ',
+      seasonNote: '',
+    });
+    expect(result).toEqual({
+      heroDispatchLabel: 'Live Dry Season Dispatch',
+      seasonNote: 'Dec–May Peak Season',
     });
   });
 });

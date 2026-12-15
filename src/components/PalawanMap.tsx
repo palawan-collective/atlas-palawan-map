@@ -1,35 +1,35 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AttributionControl,
   LngLatBounds,
   Map as MapLibreMap,
   Marker,
-  NavigationControl,
-  Popup,
   setWorkerUrl,
   type ErrorEvent,
   type StyleSpecification,
 } from 'maplibre-gl';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ExternalLink,
+  ArrowUpRight,
+  Bookmark,
+  Compass,
   Layers,
-  Map as MapIcon,
   Maximize2,
   Minus,
+  Navigation,
   Plus,
-  ShieldCheck,
+  Star,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { PALAWAN_HUBS } from '../data/palawanData';
-import {
-  collectContactLinks,
-  getAmenities,
-  getOpenStatus,
-  getPriceTier,
-} from '../utils/spotDisplay';
-
 import { HubId, MapLayerStyle, PalawanSpot, SpotCategory } from '../types/palawan';
+import { collectContactLinks, getPriceTier } from '../utils/spotDisplay';
+import { CATEGORY_ICON, CATEGORY_META } from './CategoryIcon';
+import { LinkIcon, LINK_KIND_LABEL } from './LinkIcon';
+import { PalawanImage } from './PalawanImage';
+import { CTA_WHITE, GOLD, GOLD_FILL, ICON_STROKE } from './ui/glass';
 
 /**
  * The worker is served from the app's base URL, so the map still works when
@@ -54,21 +54,8 @@ interface PalawanMapProps {
 interface MarkerEntry {
   marker: Marker;
   el: HTMLButtonElement;
-  popup: Popup;
-  toggleBtn: HTMLButtonElement;
   spot: PalawanSpot;
 }
-
-const CATEGORY_COLORS: Record<SpotCategory, string> = {
-  lagoon: '#0E7490',
-  beach: '#0284C7',
-  resort: '#EA580C',
-  'eco-lodge': '#D97706',
-};
-
-/** Inline star for the DOM popup (same 16px / 1.75 stroke as the Lucide set). */
-const STAR_SVG =
-  '<svg width="12" height="12" viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3 6.2 20.4l1.1-6.5L2.6 9.3l6.5-.9z"/></svg>';
 
 const LAYER_META: Record<MapLayerStyle, { label: string }> = {
   street: { label: 'Street' },
@@ -169,27 +156,55 @@ const getStyleForLayer = (
   return 'https://tiles.openfreemap.org/styles/dark';
 };
 
-const renderPinButton = (
+/** Pre-render crisp Lucide SVGs for each category so map pins never fall back to dots or checkmarks. */
+const CATEGORY_PIN_SVG: Record<SpotCategory, string> = {
+  lagoon: renderToStaticMarkup(
+    React.createElement(CATEGORY_ICON.lagoon, { size: 16, strokeWidth: 2, className: 'text-white' })
+  ),
+  beach: renderToStaticMarkup(
+    React.createElement(CATEGORY_ICON.beach, { size: 16, strokeWidth: 2, className: 'text-white' })
+  ),
+  resort: renderToStaticMarkup(
+    React.createElement(CATEGORY_ICON.resort, { size: 16, strokeWidth: 2, className: 'text-white' })
+  ),
+  'eco-lodge': renderToStaticMarkup(
+    React.createElement(CATEGORY_ICON['eco-lodge'], {
+      size: 16,
+      strokeWidth: 2,
+      className: 'text-white',
+    })
+  ),
+};
+
+const renderPinElement = (
   el: HTMLButtonElement,
   category: SpotCategory,
   active: boolean,
   inTrip: boolean
 ) => {
-  const color = CATEGORY_COLORS[category];
-  const size = active ? 36 : 28;
-  const ring = inTrip ? '#7DD3FC' : '#FFFFFF';
+  const meta = CATEGORY_META[category];
+  const size = active ? 40 : 32;
+  const borderColor = active ? '#7DD3FC' : '#FFFFFF';
+  const ringShadow = active
+    ? `0 0 0 4px ${meta.ring}, 0 10px 22px rgba(2,8,20,0.72)`
+    : '0 6px 14px rgba(2,8,20,0.6)';
+
   el.style.width = `${size}px`;
-  el.style.height = `${size}px`;
+  el.style.height = `${size + 6}px`;
   el.style.zIndex = active ? '30' : inTrip ? '20' : '10';
+
   el.innerHTML = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32" style="display:block;filter:drop-shadow(0 4px 10px rgba(2,8,20,0.55));">
-      <circle cx="16" cy="16" r="${active ? 13 : 11}" fill="${color}" stroke="${ring}" stroke-width="${active ? 3 : 2.5}" />
+    <span style="position:relative;display:flex;flex-direction:column;align-items:center;width:${size}px;height:${size + 6}px;transform:${active ? 'translateY(-3px) scale(1.04)' : 'none'};transition:transform 160ms cubic-bezier(0.16,1,0.3,1);">
+      <span style="display:grid;place-items:center;width:${size}px;height:${size}px;border-radius:9999px;background:${meta.color};border:2px solid ${borderColor};box-shadow:${ringShadow};">
+        ${CATEGORY_PIN_SVG[category]}
+      </span>
+      <span style="margin-top:-2px;width:8px;height:8px;background:${meta.color};border-right:2px solid ${borderColor};border-bottom:2px solid ${borderColor};transform:rotate(45deg);border-bottom-right-radius:2px;"></span>
       ${
         inTrip
-          ? '<path d="M11.5 16.5l3 3 6-6.5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
-          : '<circle cx="16" cy="16" r="4" fill="#FFFFFF"/>'
+          ? '<span aria-hidden="true" style="position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:9999px;background:#10B981;border:2px solid #080E1C;box-shadow:0 2px 6px rgba(0,0,0,0.45);"></span>'
+          : ''
       }
-    </svg>
+    </span>
   `;
 };
 
@@ -231,7 +246,7 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
   onFocusSpot,
   onToggleItinerary,
   onOpenDetail,
-  heightClassName = 'h-[420px] lg:h-[calc(100vh-8rem)] lg:min-h-[540px]',
+  heightClassName = 'h-[460px] sm:h-[520px] lg:h-[calc(100vh-8rem)] lg:min-h-[560px]',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -246,20 +261,15 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
   layerStyleRef.current = layerStyle;
   const fallbackActiveRef = useRef(false);
 
-  const onToggleRef = useRef(onToggleItinerary);
-  onToggleRef.current = onToggleItinerary;
-
   const onFocusRef = useRef(onFocusSpot);
   onFocusRef.current = onFocusSpot;
-
-  const onOpenDetailRef = useRef(onOpenDetail);
-  onOpenDetailRef.current = onOpenDetail;
 
   const safeFlyTo = (
     map: MapLibreMap,
     lngLat: [number, number],
     zoom: number,
-    duration = 700
+    duration = 700,
+    paddingBottom = 0
   ) => {
     const [lng, lat] = lngLat;
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(zoom)) return;
@@ -270,20 +280,16 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
       return;
     }
 
-    const current = map.getCenter();
-    if (
-      Math.abs(current.lat - lat) < 0.0001 &&
-      Math.abs(current.lng - lng) < 0.0001 &&
-      Math.abs(map.getZoom() - zoom) < 0.05
-    ) {
-      return;
-    }
+    const padding =
+      paddingBottom > 0
+        ? { top: 68, bottom: paddingBottom, left: 20, right: 56 }
+        : { top: 64, bottom: 32, left: 20, right: 56 };
 
     try {
       map.stop();
-      map.flyTo({ center: [lng, lat], zoom, duration, essential: true });
+      map.flyTo({ center: [lng, lat], zoom, padding, duration, essential: true });
     } catch {
-      map.jumpTo({ center: [lng, lat], zoom });
+      map.jumpTo({ center: [lng, lat], zoom, padding });
     }
   };
 
@@ -295,21 +301,19 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
       style: getStyleForLayer('street', false),
       center: [119.45, 10.92],
       zoom: 6.4,
-      pitch: 12,
+      pitch: 10,
       attributionControl: false,
     });
 
     map.scrollZoom.disable();
-    map.addControl(
-      new NavigationControl({ showCompass: true, visualizePitch: true }),
-      'top-right'
-    );
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+
+    map.on('click', () => {
+      onFocusRef.current('');
+    });
 
     map.on('style.load', () => {
       setTileError(false);
-      // A successful load means tiles are reachable again, so stop forcing the
-      // raster fallback for the rest of the session.
       fallbackActiveRef.current = false;
       ensureArchipelagoSpineLayer(map);
     });
@@ -352,10 +356,7 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
 
     return () => {
       resizeObserver.disconnect();
-      markerEntriesRef.current.forEach(({ marker, popup }) => {
-        popup.remove();
-        marker.remove();
-      });
+      markerEntriesRef.current.forEach(({ marker }) => marker.remove());
       markerEntriesRef.current.clear();
       map.remove();
       mapRef.current = null;
@@ -374,10 +375,7 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
     const map = mapRef.current;
     if (!map) return;
 
-    markerEntriesRef.current.forEach(({ marker, popup }) => {
-      popup.remove();
-      marker.remove();
-    });
+    markerEntriesRef.current.forEach(({ marker }) => marker.remove());
     markerEntriesRef.current.clear();
 
     spots.forEach((spot) => {
@@ -386,144 +384,30 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'cursor-pointer border-0 bg-transparent p-0 focus:outline-none';
-      el.setAttribute('aria-label', `${spot.name} (${spot.hubName})`);
+      el.setAttribute('aria-label', `${spot.name} — ${spot.categoryLabel} (${spot.hubName})`);
 
-      const wrapper = document.createElement('div');
-      wrapper.className = 'p-3 font-sans text-[#F8FAFC]';
-
-      const status = getOpenStatus(spot);
-      const tier = getPriceTier(spot);
-      const links = collectContactLinks(spot);
-      const amenities = getAmenities(spot);
-
-      const meta = document.createElement('div');
-      meta.className = 'text-[10px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8] pr-5';
-      meta.textContent = `${spot.hubName} · ${spot.categoryLabel}`;
-      wrapper.appendChild(meta);
-
-      const title = document.createElement('h4');
-      title.className = 'mt-1 font-display text-[13px] font-bold leading-snug text-[#F8FAFC]';
-      title.textContent = spot.name;
-      wrapper.appendChild(title);
-
-      // Rating · price tier · open status, gold reserved for the score.
-      const facts = document.createElement('div');
-      facts.className = 'mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-[#94A3B8]';
-      if (spot.rating > 0) {
-        const scoreWrap = document.createElement('span');
-        scoreWrap.className = 'inline-flex items-center gap-1 font-semibold tabular-nums text-[#F59E0B]';
-        scoreWrap.innerHTML = STAR_SVG;
-        const score = document.createElement('span');
-        score.textContent = spot.rating.toFixed(1);
-        scoreWrap.appendChild(score);
-        facts.appendChild(scoreWrap);
-      }
-      [tier, status.label].filter(Boolean).forEach((value) => {
-        const sep = document.createElement('span');
-        sep.className = 'text-[#334155]';
-        sep.textContent = '·';
-        facts.appendChild(sep);
-        const item = document.createElement('span');
-        item.textContent = value as string;
-        facts.appendChild(item);
-      });
-      wrapper.appendChild(facts);
-
-      // Non-interactive amenities: squarish stat chips, never pill buttons.
-      if (amenities.length > 0) {
-        const chips = document.createElement('div');
-        chips.className = 'mt-2 flex flex-wrap gap-1';
-        amenities.forEach((amenity) => {
-          const chip = document.createElement('span');
-          chip.className =
-            'rounded-md border border-white/[0.08] bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-[#CBD5E1]';
-          chip.textContent = amenity;
-          chips.appendChild(chip);
-        });
-        wrapper.appendChild(chips);
-      }
-
-      const actions = document.createElement('div');
-      actions.className = 'mt-2.5 flex items-center gap-1.5';
-
-      if (onOpenDetailRef.current) {
-        const detailBtn = document.createElement('button');
-        detailBtn.type = 'button';
-        detailBtn.className =
-          'flex-1 min-h-[32px] rounded-lg bg-white px-2 text-[11px] font-bold text-slate-950 cursor-pointer hover:bg-[#F1F5F9]';
-        detailBtn.textContent = 'Details';
-        detailBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          onOpenDetailRef.current?.(spot);
-        });
-        actions.appendChild(detailBtn);
-      }
-
-      const toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        onToggleRef.current(spot);
-      });
-      actions.appendChild(toggleBtn);
-
-      wrapper.appendChild(actions);
-
-      // Contact links as uniform squircles rather than a row of pill labels.
-      if (links.length > 0) {
-        const socials = document.createElement('div');
-        socials.className = 'mt-2 flex flex-wrap items-center gap-1.5';
-        links.slice(0, 5).forEach((link) => {
-          const anchor = document.createElement('a');
-          anchor.href = link.url;
-          anchor.target = '_blank';
-          anchor.rel = 'noopener noreferrer';
-          anchor.title = link.label;
-          anchor.setAttribute('aria-label', link.label);
-          anchor.className =
-            'rounded-md border border-white/10 bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-semibold text-[#CBD5E1] no-underline hover:bg-white/[0.12] hover:text-white';
-          anchor.textContent = link.label;
-          socials.appendChild(anchor);
-        });
-        wrapper.appendChild(socials);
-      }
-
-      const popup = new Popup({
-        className: 'palawan-popup',
-        closeButton: true,
-        closeOnClick: true,
-        maxWidth: '268px',
-        offset: 18,
-      }).setDOMContent(wrapper);
-
-      const marker = new Marker({ element: el, anchor: 'center' })
+      const marker = new Marker({ element: el, anchor: 'bottom' })
         .setLngLat([spot.lng, spot.lat])
-        .setPopup(popup)
         .addTo(map);
 
-      el.addEventListener('click', () => {
+      el.addEventListener('click', (event) => {
+        event.stopPropagation();
         onFocusRef.current(spot.id);
       });
 
       markerEntriesRef.current.set(spot.id, {
         marker,
         el,
-        popup,
-        toggleBtn,
         spot,
       });
     });
   }, [spots]);
 
   useEffect(() => {
-    markerEntriesRef.current.forEach(({ el, toggleBtn, spot }) => {
+    markerEntriesRef.current.forEach(({ el, spot }) => {
       const active = spot.id === focusedSpotId;
       const inTrip = itineraryIds.has(spot.id);
-      renderPinButton(el, spot.category, active, inTrip);
-      toggleBtn.className = inTrip
-        ? 'min-h-[32px] rounded-lg border border-white/30 bg-white/20 px-2.5 text-[11px] font-semibold text-white cursor-pointer'
-        : 'min-h-[32px] rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-semibold text-white cursor-pointer hover:bg-white/[0.12]';
-      toggleBtn.textContent = inTrip ? 'Saved' : 'Save';
+      renderPinElement(el, spot.category, active, inTrip);
     });
   }, [spots, focusedSpotId, itineraryIds]);
 
@@ -552,19 +436,9 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
     const entry = markerEntriesRef.current.get(focusedSpotId);
     if (!entry) return;
 
-    safeFlyTo(map, [entry.spot.lng, entry.spot.lat], 12.6, 700);
-    const timer = setTimeout(() => {
-      markerEntriesRef.current.forEach((other, id) => {
-        if (id !== focusedSpotId && other.popup.isOpen()) {
-          other.popup.remove();
-        }
-      });
-      if (!entry.popup.isOpen() && mapRef.current) {
-        entry.marker.togglePopup();
-      }
-    }, 240);
-
-    return () => clearTimeout(timer);
+    // Reserve space at the bottom for the docked location preview card so the active pin
+    // always sits comfortably in the clear center of the map across phones, tablets, and desktop.
+    safeFlyTo(map, [entry.spot.lng, entry.spot.lat], 12.4, 650, 165);
   }, [focusedSpotId, spots]);
 
   const handleFitAll = () => {
@@ -577,63 +451,78 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
       return;
     }
     if (validSpots.length === 1) {
-      safeFlyTo(map, [validSpots[0].lng, validSpots[0].lat], 12.6, 600);
+      safeFlyTo(map, [validSpots[0].lng, validSpots[0].lat], 12.4, 600, focusedSpotId ? 165 : 0);
       return;
     }
 
     const bounds = new LngLatBounds();
     validSpots.forEach((s) => bounds.extend([s.lng, s.lat]));
 
+    const padding = { top: 72, bottom: focusedSpotId ? 170 : 48, left: 32, right: 60 };
     const el = containerRef.current;
     if (!el || el.clientWidth <= 0 || el.clientHeight <= 0) {
-      map.fitBounds(bounds, { padding: 48, duration: 0 });
+      map.fitBounds(bounds, { padding, duration: 0 });
       return;
     }
 
     try {
       map.stop();
-      map.fitBounds(bounds, { padding: 60, maxZoom: 12.6, duration: 700 });
+      map.fitBounds(bounds, { padding, maxZoom: 12.4, duration: 700 });
     } catch {
-      map.fitBounds(bounds, { padding: 48, duration: 0 });
+      map.fitBounds(bounds, { padding, duration: 0 });
     }
   };
 
-  const focusedSpot = spots.find((s) => s.id === focusedSpotId) || null;
+  const focusedSpot = useMemo(
+    () => spots.find((s) => s.id === focusedSpotId) || null,
+    [spots, focusedSpotId]
+  );
+
+  const focusedCategoryIcon = focusedSpot ? CATEGORY_ICON[focusedSpot.category] : null;
+  const focusedLinks = useMemo(
+    () => (focusedSpot ? collectContactLinks(focusedSpot).slice(0, 3) : []),
+    [focusedSpot]
+  );
+  const focusedInTrip = focusedSpot ? itineraryIds.has(focusedSpot.id) : false;
 
   return (
     <div
       className={`relative w-full ${heightClassName} overflow-hidden rounded-[26px] border border-white/12 bg-[#080E1C] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.06)]`}
     >
-      <div ref={containerRef} className="h-full w-full z-10" />
+      <div ref={containerRef} className="z-10 h-full w-full" />
 
-      {/* Glass map header: title, legend and layer switcher */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
-        <div className="pointer-events-auto rounded-xl border border-white/12 bg-[#080E1C]/85 px-3 py-2 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#64748B]">
-            <MapIcon size={14} strokeWidth={1.75} className="shrink-0 text-[#7DD3FC]" />
-            Spatial Atlas Map
-          </div>
-          <div className="mt-0.5 text-[11.5px] font-semibold tabular-nums text-[#F8FAFC]">
-            {spots.length} Verified Sites
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-medium text-[#94A3B8]">
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0E7490]" />
-              Lagoons
-            </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0284C7]" />
-              Beaches
-            </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#EA580C]" />
-              Stays
-            </span>
+      {/* Top HUD: single compact row with category legend on left and layer switcher on right */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto inline-flex max-w-full items-center gap-2.5 rounded-xl border border-white/12 bg-[#080E1C]/88 px-3 py-1.5 backdrop-blur-xl shadow-[0_14px_34px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]">
+          <span className="whitespace-nowrap text-[11px] font-bold tabular-nums text-[#F8FAFC]">
+            {spots.length} sites
+          </span>
+          <span aria-hidden="true" className="h-3.5 w-px bg-white/15" />
+          <div className="flex items-center gap-2.5 text-[10.5px] font-medium text-[#CBD5E1]">
+            {(Object.keys(CATEGORY_META) as SpotCategory[]).map((cat) => {
+              const Icon = CATEGORY_ICON[cat];
+              const meta = CATEGORY_META[cat];
+              return (
+                <span
+                  key={cat}
+                  title={meta.label}
+                  className="inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <span
+                    className="grid h-4 w-4 place-items-center rounded-full text-white"
+                    style={{ backgroundColor: meta.color }}
+                  >
+                    <Icon size={10} strokeWidth={2.2} />
+                  </span>
+                  <span className="hidden sm:inline">{meta.shortLabel}</span>
+                </span>
+              );
+            })}
           </div>
         </div>
 
-        <div className="pointer-events-auto inline-flex items-center gap-1 self-start rounded-xl border border-white/12 bg-[#080E1C]/85 p-1 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]">
-          <Layers size={14} strokeWidth={1.75} className="ml-1.5 mr-0.5 shrink-0 text-[#7DD3FC]" />
+        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-xl border border-white/12 bg-[#080E1C]/88 p-1 backdrop-blur-xl shadow-[0_14px_34px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]">
+          <Layers size={14} strokeWidth={ICON_STROKE} className="ml-1.5 mr-0.5 shrink-0 text-[#7DD3FC]" />
           {(Object.keys(LAYER_META) as MapLayerStyle[]).map((styleKey) => (
             <motion.button
               key={styleKey}
@@ -641,7 +530,7 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
               whileTap={{ scale: 0.94 }}
               onClick={() => setLayerStyle(styleKey)}
               aria-pressed={layerStyle === styleKey}
-              className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+              className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 layerStyle === styleKey
                   ? 'bg-white/[0.16] text-[#F8FAFC]'
                   : 'text-[#94A3B8] hover:bg-white/[0.08] hover:text-white'
@@ -653,86 +542,175 @@ export const PalawanMap: React.FC<PalawanMapProps> = ({
         </div>
       </div>
 
-      {/* Bottom-right glass control cluster: zoom + fit */}
-      <div className="absolute bottom-9 right-3.5 z-20 flex flex-col gap-1 rounded-xl border border-white/12 bg-[#080E1C]/85 p-1 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]">
+      {/* Single unified navigation cluster centered on the right edge (never collides with top bar or bottom card) */}
+      <div className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-xl border border-white/12 bg-[#080E1C]/88 p-1 backdrop-blur-xl shadow-[0_14px_34px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]">
         <button
           type="button"
-          onClick={() => mapRef.current?.zoomIn({ duration: 250 })}
+          onClick={() => mapRef.current?.zoomIn({ duration: 220 })}
           aria-label="Zoom in"
-          className="grid h-8 w-8 place-items-center rounded-lg text-[#CBD5E1] transition-colors hover:bg-white/[0.1] hover:text-white"
+          title="Zoom in"
+          className="grid h-8 w-8 place-items-center rounded-lg text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
         >
-          <Plus size={16} strokeWidth={1.75} />
+          <Plus size={16} strokeWidth={ICON_STROKE} />
         </button>
         <button
           type="button"
-          onClick={() => mapRef.current?.zoomOut({ duration: 250 })}
+          onClick={() => mapRef.current?.zoomOut({ duration: 220 })}
           aria-label="Zoom out"
-          className="grid h-8 w-8 place-items-center rounded-lg text-[#CBD5E1] transition-colors hover:bg-white/[0.1] hover:text-white"
+          title="Zoom out"
+          className="grid h-8 w-8 place-items-center rounded-lg text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
         >
-          <Minus size={16} strokeWidth={1.75} />
+          <Minus size={16} strokeWidth={ICON_STROKE} />
+        </button>
+        <div className="mx-1.5 h-px bg-white/10" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => mapRef.current?.resetNorthPitch({ duration: 300 })}
+          aria-label="Reset map north"
+          title="Reset north"
+          className="grid h-8 w-8 place-items-center rounded-lg text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
+        >
+          <Compass size={16} strokeWidth={ICON_STROKE} />
         </button>
         <button
           type="button"
           onClick={handleFitAll}
           aria-label="Fit all pins in view"
           title="Fit all pins"
-          className="grid h-8 w-8 place-items-center rounded-lg text-[#CBD5E1] transition-colors hover:bg-white/[0.1] hover:text-white"
+          className="grid h-8 w-8 place-items-center rounded-lg text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
         >
-          <Maximize2 size={16} strokeWidth={1.75} />
+          <Maximize2 size={15} strokeWidth={ICON_STROKE} />
         </button>
       </div>
 
-      {/* Bottom-left Animated Glassmorphic Focused Inspector */}
+      {/* Unified bottom Location Preview Card — single source of truth on phones, tablets & desktop */}
       <AnimatePresence>
-        {focusedSpot && (
+        {focusedSpot && focusedCategoryIcon && (
           <motion.div
             key={focusedSpot.id}
-            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute bottom-4 left-3.5 right-28 sm:right-auto z-20 max-w-[295px] spatial-glass rounded-2xl p-3.5 border border-white/12"
+            className="absolute inset-x-3 bottom-8 z-20 rounded-2xl border border-white/14 bg-[#080E1C]/92 p-3 backdrop-blur-xl shadow-[0_22px_54px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] sm:left-3.5 sm:right-auto sm:w-[356px]"
           >
-            <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tech text-[#94A3B8]">
-              <span className="inline-flex items-center gap-1 text-[#CBD5E1] font-semibold">
-                <ShieldCheck className="w-3 h-3" />
-                <span>{focusedSpot.verification.registryKind}</span>
-              </span>
-              <span>
-                {focusedSpot.lat.toFixed(3)}°N, {focusedSpot.lng.toFixed(3)}°E
-              </span>
+            <div className="flex items-start gap-3">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#0B1626]">
+                <PalawanImage
+                  src={focusedSpot.imageUrl}
+                  mediaKey={focusedSpot.imageMediaKey}
+                  alt={focusedSpot.name}
+                  theme={focusedSpot.category}
+                  className="h-full w-full"
+                />
+                <span
+                  className="absolute bottom-1 left-1 grid h-5 w-5 place-items-center rounded-full border border-white/80 text-white shadow-sm"
+                  style={{ backgroundColor: CATEGORY_META[focusedSpot.category].color }}
+                  aria-hidden="true"
+                >
+                  {React.createElement(focusedCategoryIcon, { size: 11, strokeWidth: 2 })}
+                </span>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#94A3B8]">
+                      {focusedSpot.hubName} · {focusedSpot.categoryLabel}
+                    </div>
+                    <h4 className="mt-0.5 truncate font-display text-[13.5px] font-bold text-[#F8FAFC]">
+                      {focusedSpot.name}
+                    </h4>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onFocusSpot('')}
+                    aria-label="Close location preview"
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <X size={14} strokeWidth={ICON_STROKE} />
+                  </button>
+                </div>
+
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-[#94A3B8]">
+                  {focusedSpot.rating > 0 && (
+                    <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                      <Star size={11} strokeWidth={ICON_STROKE} className={GOLD_FILL} />
+                      <span className={GOLD}>{focusedSpot.rating.toFixed(1)}</span>
+                    </span>
+                  )}
+                  {getPriceTier(focusedSpot) && (
+                    <>
+                      <span className="text-[#334155]" aria-hidden="true">·</span>
+                      <span className="font-semibold text-[#CBD5E1]">{getPriceTier(focusedSpot)}</span>
+                    </>
+                  )}
+                  <span className="text-[#334155]" aria-hidden="true">·</span>
+                  <span className="truncate">{focusedSpot.feeNote}</span>
+                </div>
+              </div>
             </div>
-            <div className="font-display text-xs font-bold text-white mt-1 truncate">
-              {focusedSpot.name}
-            </div>
-            <div className="mt-2.5 flex items-center gap-3">
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/[0.08] pt-2.5">
               {onOpenDetail && (
                 <button
                   type="button"
                   onClick={() => onOpenDetail(focusedSpot)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-950 text-[11px] font-bold hover:bg-[#F1F5F9] cursor-pointer"
+                  className={`inline-flex h-8 min-w-[92px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-bold whitespace-nowrap ${CTA_WHITE}`}
                 >
-                  <Maximize2 className="w-2.5 h-2.5" />
-                  <span>Details</span>
+                  <span>Open Card</span>
+                  <ArrowUpRight size={14} strokeWidth={ICON_STROKE} />
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => onToggleItinerary(focusedSpot)}
+                aria-pressed={focusedInTrip}
+                aria-label={focusedInTrip ? 'Remove from trip' : 'Save to trip'}
+                title={focusedInTrip ? 'Saved to trip' : 'Save to trip'}
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border transition-colors ${
+                  focusedInTrip
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                    : 'border-white/12 bg-white/[0.06] text-[#CBD5E1] hover:bg-white/[0.12] hover:text-white'
+                }`}
+              >
+                <Bookmark size={14} strokeWidth={ICON_STROKE} className={focusedInTrip ? 'fill-current' : ''} />
+              </button>
+
               <a
                 href={`https://www.openstreetmap.org/?mlat=${focusedSpot.lat}&mlon=${focusedSpot.lng}#map=15/${focusedSpot.lat}/${focusedSpot.lng}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-[#94A3B8] underline-offset-4 hover:text-white hover:underline"
+                aria-label={`Open ${focusedSpot.name} in OpenStreetMap`}
+                title="Open in OpenStreetMap"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/12 bg-white/[0.06] text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
               >
-                <span>Inspect OSM</span>
-                <ExternalLink className="w-2.5 h-2.5" />
+                <Navigation size={14} strokeWidth={ICON_STROKE} />
               </a>
+
+              {focusedLinks.map((link) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${focusedSpot.name} — ${link.label}`}
+                  title={link.label || LINK_KIND_LABEL[link.kind]}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/12 bg-white/[0.06] text-[#CBD5E1] transition-colors hover:bg-white/[0.12] hover:text-white"
+                >
+                  <LinkIcon kind={link.kind} label={link.label} size={14} />
+                </a>
+              ))}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
       {tileError && (
-        <div className="absolute bottom-16 left-3.5 z-20 spatial-glass-dark text-white px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1.5 border border-white/15">
-          <WifiOff className="w-3.5 h-3.5 text-amber-300" />
+        <div className="absolute bottom-7 left-3.5 z-20 spatial-glass-dark flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-[11px] text-white">
+          <WifiOff className="h-3.5 w-3.5 text-amber-300" />
           <span>Map tiles offline — GPS pins and coordinates remain active</span>
         </div>
       )}
