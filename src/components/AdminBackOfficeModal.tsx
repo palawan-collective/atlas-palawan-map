@@ -8,6 +8,7 @@ import {
   Film,
   Image as ImageIcon,
   MapPin,
+  PanelBottom,
   Pencil,
   Plus,
   Radio,
@@ -23,9 +24,11 @@ import {
 import { useDialog } from '../hooks/useDialog';
 import { useMediaSrc } from '../hooks/useMediaSrc';
 import { PALAWAN_HUBS } from '../data/palawanData';
+import { DEFAULT_FOOTER_CONTENT } from '../data/islandEditorialData';
 import {
   CuratedBadge,
   EditorialConfig,
+  FooterContent,
   HubId,
   IslandPulseItem,
   IslandStory,
@@ -41,6 +44,7 @@ import {
 } from '../types/palawan';
 import {
   FeaturedWorkspace,
+  FooterWorkspace,
   PulseWorkspace,
   StoriesWorkspace,
 } from './AdminEditorialWorkspaces';
@@ -56,7 +60,7 @@ import {
 } from '../utils/spotStorage';
 import { PalawanImage } from './PalawanImage';
 
-export type AdminWorkspaceTab = 'directory' | 'featured' | 'stories' | 'pulse';
+export type AdminWorkspaceTab = 'directory' | 'featured' | 'stories' | 'pulse' | 'footer';
 
 interface AdminBackOfficeModalProps {
   open: boolean;
@@ -74,6 +78,9 @@ interface AdminBackOfficeModalProps {
   onDeletePulse: (itemId: string) => void;
   editorialConfig: EditorialConfig;
   onSaveEditorialConfig: (config: EditorialConfig) => void;
+  /** Site footer copy; defaults to the shipped legal/brand text. */
+  footerContent?: FooterContent;
+  onSaveFooterContent?: (footer: FooterContent) => void;
   /** Optional host-level notification channel for failures. */
   onNotice?: (message: string) => void;
 }
@@ -178,6 +185,8 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
   onDeletePulse,
   editorialConfig,
   onSaveEditorialConfig,
+  footerContent = DEFAULT_FOOTER_CONTENT,
+  onSaveFooterContent = () => {},
   onNotice,
 }) => {
   const [workspace, setWorkspace] = useState<AdminWorkspaceTab>('directory');
@@ -510,6 +519,11 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
                   label: `Happening Now (${pulseItems.length})`,
                   Icon: Radio,
                 },
+                {
+                  id: 'footer' as const,
+                  label: 'Footer & Legal',
+                  Icon: PanelBottom,
+                },
               ]
             ).map(({ id, label, Icon }) => {
               const active = workspace === id;
@@ -539,7 +553,13 @@ export const AdminBackOfficeModal: React.FC<AdminBackOfficeModalProps> = ({
           </div>
         )}
 
-        {workspace === 'featured' ? (
+        {workspace === 'footer' ? (
+          <FooterWorkspace
+            footerContent={footerContent}
+            onSaveFooterContent={onSaveFooterContent}
+            onToast={showToast}
+          />
+        ) : workspace === 'featured' ? (
           <FeaturedWorkspace
             spots={spots}
             editorialConfig={editorialConfig}

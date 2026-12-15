@@ -1,4 +1,4 @@
-import { EditorialConfig, IslandPulseItem, IslandStory } from '../types/palawan';
+import { EditorialConfig, FooterContent, IslandPulseItem, IslandStory } from '../types/palawan';
 
 const media = (file: string) => `${import.meta.env.BASE_URL}media/${file}`;
 
@@ -8,6 +8,25 @@ const wikiImg = (filename: string, width = 1100) =>
 export const DEFAULT_EDITORIAL_CONFIG: EditorialConfig = {
   heroDispatchLabel: 'Amihan Dry Season · Live Permit & Ferry Advisories Active',
   seasonNote: 'Dec–May Peak Season',
+};
+
+export const DEFAULT_FOOTER_CONTENT: FooterContent = {
+  tagline:
+    'The verified island guide to Palawan — curated stays, lagoons, and dive sites with GPS coordinates and direct booking links.',
+  email: 'agent@merqato.digital',
+  address:
+    'South National Highway (near ACE Medical Center / Purok Kapatiran), Barangay San Pedro, Puerto Princesa City, Palawan Island 5300, Philippines',
+  disclaimer:
+    'Palawan Escape is an independent travel guide, not affiliated with, endorsed by, or sponsored by any government tourism agency. Listings, prices, availability, and conditions change — always verify directly with operators before booking or travel. GPS coordinates and editorial content are provided for general information only; outdoor activities carry inherent risk — follow local authorities and operator guidance. External booking links lead to third-party sites whose own terms and privacy policies apply; we do not process payments and are not responsible for their content.',
+  copyright: '© 2026 MerQato Digital. Palawan Escape. All rights reserved.',
+  credits: 'Maps © OpenStreetMap contributors · Tiles by CARTO / OpenFreeMap · Schema.org data export',
+  socials: [
+    { id: 'instagram', label: 'Instagram', url: '' },
+    { id: 'tiktok', label: 'TikTok', url: '' },
+    { id: 'facebook', label: 'Facebook', url: '' },
+    { id: 'linkedin', label: 'LinkedIn', url: '' },
+    { id: 'website', label: 'MerQato Digital', url: 'https://merqato.digital' },
+  ],
 };
 
 export const DEFAULT_ISLAND_STORIES: IslandStory[] = [

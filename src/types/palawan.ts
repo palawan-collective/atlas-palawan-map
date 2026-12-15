@@ -255,6 +255,25 @@ export interface EditorialConfig {
   seasonNote: string;
 }
 
+/** One social destination shown in the site footer. Empty `url` hides it. */
+export interface FooterSocial {
+  /** Platform key: instagram | tiktok | facebook | linkedin | youtube | website | custom */
+  id: string;
+  label: string;
+  url: string;
+}
+
+/** Everything in the site footer — edited through the admin Footer & Legal tab. */
+export interface FooterContent {
+  tagline: string;
+  email: string;
+  address: string;
+  disclaimer: string;
+  copyright: string;
+  credits: string;
+  socials: FooterSocial[];
+}
+
 export interface ItineraryItem {
   spotId: string;
   day: number;

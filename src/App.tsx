@@ -15,11 +15,13 @@ import { SpotDetailDrawer } from './components/SpotDetailDrawer';
 import { Navbar } from './components/Navbar';
 import { PrintableItinerary } from './components/PrintableItinerary';
 import { SpatialAtlas } from './components/SpatialAtlas';
+import { SiteFooter } from './components/SiteFooter';
 import { StoriesAndPulseSection } from './components/StoriesAndPulseSection';
 import { PALAWAN_SPOTS } from './data/palawanData';
 import {
   EditorialConfig,
   FilterTab,
+  FooterContent,
   HubId,
   IslandPulseItem,
   IslandStory,
@@ -29,10 +31,12 @@ import {
 } from './types/palawan';
 import {
   loadEditorialConfig,
+  loadFooterContent,
   loadIslandPulse,
   loadIslandStories,
   resetEditorialDefaults,
   saveEditorialConfig,
+  saveFooterContent,
   saveIslandPulse,
   saveIslandStories,
 } from './utils/editorialStorage';
@@ -144,6 +148,7 @@ export default function App() {
   const [editorialConfig, setEditorialConfig] = useState<EditorialConfig>(() =>
     loadEditorialConfig()
   );
+  const [footerContent, setFooterContent] = useState<FooterContent>(() => loadFooterContent());
 
   /* ---------------------------------------------------------------------- */
   /* Catalog hydration                                                       */
@@ -204,6 +209,12 @@ export default function App() {
       showNotice('Homepage dispatch settings could not be saved in this browser.');
     }
   }, [editorialConfig, showNotice]);
+
+  useEffect(() => {
+    if (!saveFooterContent(footerContent)) {
+      showNotice('Footer and legal copy could not be saved in this browser.');
+    }
+  }, [footerContent, showNotice]);
 
   /* ---------------------------------------------------------------------- */
   /* Derived data                                                            */
@@ -293,6 +304,7 @@ export default function App() {
       setStories(restoredEditorial.stories);
       setPulseItems(restoredEditorial.pulse);
       setEditorialConfig(restoredEditorial.config);
+      setFooterContent(restoredEditorial.footer);
       setItineraryItems((prev) => prev.filter((item) => restored.some((s) => s.id === item.spotId)));
       showNotice('Restored the default Palawan directory, stories, and live bulletins.');
     } catch (error) {
@@ -447,37 +459,16 @@ export default function App() {
           </ErrorBoundary>
         </main>
 
-        {/* Quiet Editorial Footer */}
-        <footer className="no-print border-t border-white/10 bg-[#080E1C]/85 py-8 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-[1380px] flex-col items-start justify-between gap-4 px-4 text-xs text-[#94A3B8] sm:flex-row sm:items-center sm:px-6 lg:px-8">
-            <div>
-              <span className="font-display text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#F8FAFC]">Palawan</span>
-              <span className="ml-1 font-editorial text-[13px] font-medium italic text-[#CBD5E1]">Escape</span>
-              <span className="mx-2 text-[#475569]">·</span>
-              <span>
-                Puerto Princesa, Port Barton, El Nido &amp; Coron · OpenStreetMap &amp; Schema.org
-                data export
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={() => handleOpenAdmin(null)}
-                className="font-semibold text-[#CBD5E1] underline-offset-4 transition-colors hover:text-white hover:underline"
-              >
-                Open Back Office ({spots.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="font-semibold text-[#CBD5E1] underline-offset-4 transition-colors hover:text-white hover:underline"
-              >
-                Open Offline Itinerary Export ({itineraryItems.length})
-              </button>
-            </div>
-          </div>
-        </footer>
+        {/* Site footer: brand, explore, contact, follow + legal band.
+            Every string lives in FooterContent, edited in Admin > Footer & Legal. */}
+        <SiteFooter
+          footer={footerContent}
+          spotCount={spots.length}
+          itineraryCount={itineraryItems.length}
+          onOpenAdmin={() => handleOpenAdmin(null)}
+          onOpenExport={() => setDrawerOpen(true)}
+          onSelectHub={setSelectedHub}
+        />
 
         <ErrorBoundary label="the location details">
           <SpotDetailDrawer
@@ -511,6 +502,8 @@ export default function App() {
             onDeletePulse={handleDeletePulse}
             editorialConfig={editorialConfig}
             onSaveEditorialConfig={handleSaveEditorialConfig}
+            footerContent={footerContent}
+            onSaveFooterContent={setFooterContent}
             onNotice={showNotice}
           />
         </ErrorBoundary>

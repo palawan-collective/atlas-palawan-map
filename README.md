@@ -74,6 +74,20 @@ referrer and leaves the hero as a flat gradient. A regression test in
 `SiteChrome.test.tsx` asserts the rendered hero is a local `/media/` image and is
 never a `wikimedia` URL.
 
+## Footer & legal
+
+The site footer is a four-column layout (brand + tagline, explore, contact,
+follow) above a legal band and a bottom utility bar. It ships with the full
+disclaimer, copyright, mailing address and OpenStreetMap/CARTO credits as
+defaults. Every string — tagline, email, address, disclaimer, copyright,
+credits, and each social URL — is edited in **Back Office → Footer & Legal**
+and stored alongside the other editorial content.
+
+Social icons are transparent Lucide glyphs at the shared 18px / 1.75 stroke
+(`instagram`, `facebook`, `linkedin`, `globe`); TikTok, which Lucide does not
+ship, uses a monochrome Simple-Icons-style path. A social entry only renders
+once its URL is filled in, so unfinished profiles never ship as dead links.
+
 ## Responsive layout system
 
 The header, hero, curated grid and map share one breakpoint contract:
