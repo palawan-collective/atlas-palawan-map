@@ -202,9 +202,34 @@ describe('hero imagery', () => {
     expect(panel.className).toMatch(/bg-\[#080E1C\]\/\d+/);
     expect(panel.textContent).toContain('hidden coasts.');
 
+    // It starts below the sticky-header fade so the two never stack into a
+    // black box, and its ink stays light enough to see the photograph through.
+    expect(panel.className).toContain('mt-12');
+    expect(panel.className).toMatch(/bg-\[#080E1C\]\/3\d/);
+
     // The photograph is the panel's sibling, not buried under three scrims.
     const plate = document.querySelector('#top > div[class*="absolute"]') as HTMLElement;
     expect(plate.querySelectorAll('div[class*="bg-gradient"]').length).toBeLessThanOrEqual(2);
+  });
+
+  it('gives the island-hub chips their own glass over the photograph', async () => {
+    await act(async () => {
+      renderHero();
+    });
+    const chip = screen.getByRole('button', { name: /Puerto Princesa/ });
+
+    // Real glass, not a 4% white wash that vanishes over bright water.
+    expect(chip.className).toMatch(/bg-\[#080E1C\]\/\d+/);
+    expect(chip.className).toContain('backdrop-blur');
+
+    // Stop counts and coordinates are light ink with a shadow, never slate.
+    expect(chip.textContent).toMatch(/stops ·/);
+    expect(chip.innerHTML).toContain('text-[#CBD5E1]');
+    expect(chip.innerHTML).not.toContain('text-[#94A3B8]');
+
+    // The strip heading sits on the photo too, so it cannot use slate ink.
+    const heading = screen.getByText('Select Island Hub');
+    expect(heading.className).toContain('text-white/85');
   });
 
   it('never renders a carousel control or random rotation', async () => {

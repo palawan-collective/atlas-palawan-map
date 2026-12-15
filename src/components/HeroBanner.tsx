@@ -15,7 +15,7 @@ import {
 import { HERO_IMAGES, PALAWAN_HUBS } from '../data/palawanData';
 import { FilterTab, HubId, PalawanSpot, TripSettings } from '../types/palawan';
 import { PalawanImage } from './PalawanImage';
-import { ICON_ACTION, ICON_META, ICON_STROKE, SECTION_LABEL } from './ui/glass';
+import { ICON_ACTION, ICON_META, ICON_STROKE, SECTION_LABEL_ON_PHOTO } from './ui/glass';
 
 interface HeroBannerProps {
   spots: PalawanSpot[];
@@ -130,12 +130,14 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
       <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
         {/*
-          Glass that actually shows the photograph through it: a light blur plus
-          a *directional* inner scrim. The panel edge stays see-through, while
-          the bottom-left corner — where the copy sits — darkens enough to hold
-          its contrast against bright water. A flat alpha cannot do both.
+          The copy sits in its own light glass panel — no full-bleed wash — so
+          the photograph stays visible around and (at 32% ink) through it. Two
+          things keep it from reading as a black box: the alpha stays low, and
+          the panel starts below the sticky-header fade so the two never stack.
+          Legibility over bright water comes from text shadows, not from
+          darkening the picture.
         */}
-        <div className="mt-4 max-w-2xl rounded-2xl border border-white/12 bg-[#080E1C]/45 p-4 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.10)] sm:mt-6 sm:p-6">
+        <div className="mt-12 max-w-2xl rounded-2xl border border-white/12 bg-[#080E1C]/32 p-4 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.10)] sm:mt-20 sm:p-6">
         {/* Kicker */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -201,12 +203,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         {/* Island hub quick-jump strip */}
         <div className="mt-8 sm:mt-11">
           <div className="mb-2.5 flex items-center justify-between gap-3">
-            <h2 className={SECTION_LABEL}>Select Island Hub</h2>
+            <h2 className={SECTION_LABEL_ON_PHOTO}>Select Island Hub</h2>
             {selectedHub !== 'all' && (
               <button
                 type="button"
                 onClick={() => onSelectHub('all')}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#94A3B8] underline-offset-4 transition-colors hover:text-white hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#CBD5E1] underline-offset-4 [text-shadow:0_1px_8px_rgba(3,7,18,0.9)] transition-colors hover:text-white hover:underline"
               >
                 Show all hubs
                 <ArrowRight size={14} strokeWidth={ICON_STROKE} />
@@ -229,23 +231,23 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                     onSearchSubmit();
                   }}
                   aria-pressed={isActive}
-                  className={`min-h-[62px] min-w-[155px] shrink-0 rounded-xl border p-3 text-left transition-colors sm:min-h-0 sm:min-w-0 ${
+                  className={`min-h-[62px] min-w-[155px] shrink-0 rounded-xl border p-3 text-left backdrop-blur-md transition-colors sm:min-h-0 sm:min-w-0 ${
                     isActive
-                      ? 'border-white/25 bg-white/[0.14]'
-                      : 'border-white/10 bg-white/[0.04] hover:border-white/20 hover:bg-white/[0.08]'
+                      ? 'border-white/30 bg-[#080E1C]/75'
+                      : 'border-white/15 bg-[#080E1C]/60 hover:border-white/25 hover:bg-[#080E1C]/70'
                   }`}
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <span className="truncate font-display text-[12.5px] font-bold text-[#F8FAFC]">
+                    <span className="truncate font-display text-[12.5px] font-bold text-[#F8FAFC] [text-shadow:0_1px_8px_rgba(3,7,18,0.85)]">
                       {hub.name}
                     </span>
                     <ArrowRight
                       size={ICON_META}
                       strokeWidth={ICON_STROKE}
-                      className="shrink-0 text-[#94A3B8]"
+                      className="shrink-0 text-[#CBD5E1]"
                     />
                   </span>
-                  <span className="mt-1 block truncate text-[11px] tabular-nums text-[#94A3B8]">
+                  <span className="mt-1 block truncate text-[11px] tabular-nums text-[#CBD5E1] [text-shadow:0_1px_8px_rgba(3,7,18,0.85)]">
                     {count} stops · {hub.center[0].toFixed(1)}° N
                   </span>
                 </motion.button>

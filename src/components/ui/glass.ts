@@ -112,6 +112,16 @@ export const ICON_STROKE = 1.75;
 export const SECTION_LABEL =
   'text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#64748B]';
 
+/**
+ * Section label that sits directly on a photograph instead of a solid panel:
+ * the slate-500 ink is invisible over bright water, so it swaps to near-white
+ * with a shadow. Built from SECTION_LABEL so the sizing can never drift.
+ */
+export const SECTION_LABEL_ON_PHOTO = SECTION_LABEL.replace(
+  'text-[#64748B]',
+  'text-white/85 [text-shadow:0_1px_8px_rgba(3,7,18,0.9)]',
+);
+
 /** Deduplicates an array of display strings, trimming and dropping empties. */
 export function uniqueLabels(values: (string | undefined | null)[]): string[] {
   const seen = new Set<string>();
