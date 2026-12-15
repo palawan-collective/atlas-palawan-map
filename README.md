@@ -56,9 +56,13 @@ Hero photographs live in `public/media/` and are referenced through
 
 **The copy never sits directly on the photograph.** A full-bleed wash dark enough
 to carry body text also erases the image, so the editorial block (kicker,
-headline, subcopy) sits in its own glass panel while the photo keeps full colour
-beside and below it. Only two light fades remain: one under the sticky header and
-one where the plate meets the page.
+headline, subcopy) sits in its own light glass panel — `bg-[#080E1C]/32` with a
+soft blur — while the photo keeps full colour beside, below, and visibly through
+it. The panel starts below the sticky-header fade so the two dark layers never
+stack into a black box; text shadows, not extra ink, carry contrast over bright
+water. The island-hub chips and filter console use denser glass (`/60` and
+`/55`) because their type is smaller. Only two light fades remain: one under the
+sticky header and one where the plate meets the page.
 
 Filenames carry a `-v2` version suffix. Overwriting an image in place leaves
 browsers showing a cached copy at the same URL, which is exactly what made a
