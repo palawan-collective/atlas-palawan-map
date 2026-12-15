@@ -1,6 +1,8 @@
 import {
   CuratedBadge,
   EditorialConfig,
+  FooterContent,
+  FooterSocial,
   HubId,
   IslandPulseItem,
   IslandStory,
@@ -20,6 +22,7 @@ import {
   TripSettings,
   VerificationProvenance,
 } from '../types/palawan';
+import { DEFAULT_FOOTER_CONTENT } from '../data/islandEditorialData';
 
 const STORY_CATEGORIES: ReadonlyArray<StoryCategory> = [
   'field-dispatch',
@@ -521,5 +524,78 @@ export function sanitizeEditorialConfig(input: unknown): EditorialConfig | null 
   return {
     heroDispatchLabel: (heroDispatchLabel ?? 'Amihan Dry Season · Live Permit & Ferry Advisories Active').slice(0, 140),
     seasonNote: (seasonNote ?? 'Dec–May Peak Season').slice(0, 60),
+  };
+}
+
+/** Known footer social platforms; anything else falls through as `custom`. */
+const FOOTER_SOCIAL_IDS = new Set([
+  'instagram',
+  'tiktok',
+  'facebook',
+  'linkedin',
+  'youtube',
+  'website',
+  'custom',
+]);
+
+const FOOTER_SOCIAL_LABELS: Record<string, string> = {
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  facebook: 'Facebook',
+  linkedin: 'LinkedIn',
+  youtube: 'YouTube',
+  website: 'Website',
+  custom: 'Website',
+};
+
+function sanitizeFooterSocial(input: unknown): FooterSocial | null {
+  if (!isRecord(input)) return null;
+  const rawId = optionalStr(input.id)?.trim().toLowerCase().slice(0, 24);
+  const rawUrl = optionalStr(input.url)?.trim() ?? '';
+  if (!rawId) return null;
+  const id = FOOTER_SOCIAL_IDS.has(rawId) ? rawId : 'custom';
+  // Only real destinations publish: http(s) links or mailto. Empty is allowed
+  // (an admin may stage a platform before filling in its URL).
+  const url =
+    rawUrl.startsWith('https://') || rawUrl.startsWith('http://') || rawUrl.startsWith('mailto:')
+      ? rawUrl.slice(0, 300)
+      : '';
+  const label = (optionalStr(input.label)?.trim() || FOOTER_SOCIAL_LABELS[id] || 'Website').slice(0, 40);
+  return { id, label, url };
+}
+
+function sanitizeFooterSocials(input: unknown): FooterSocial[] | null {
+  if (!Array.isArray(input)) return null;
+  const out: FooterSocial[] = [];
+  const seen = new Set<string>();
+  for (const raw of input.slice(0, 8)) {
+    const item = sanitizeFooterSocial(raw);
+    if (!item || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
+export function sanitizeFooterContent(input: unknown): FooterContent | null {
+  if (!isRecord(input)) return null;
+  const hasAnyField =
+    'tagline' in input ||
+    'email' in input ||
+    'address' in input ||
+    'disclaimer' in input ||
+    'copyright' in input ||
+    'credits' in input ||
+    'socials' in input;
+  if (!hasAnyField) return null;
+  const socials = sanitizeFooterSocials(input.socials);
+  return {
+    tagline: (optionalStr(input.tagline)?.trim() ?? DEFAULT_FOOTER_CONTENT.tagline).slice(0, 240),
+    email: (optionalStr(input.email)?.trim() ?? DEFAULT_FOOTER_CONTENT.email).slice(0, 120),
+    address: (optionalStr(input.address)?.trim() ?? DEFAULT_FOOTER_CONTENT.address).slice(0, 420),
+    disclaimer: (optionalStr(input.disclaimer)?.trim() ?? DEFAULT_FOOTER_CONTENT.disclaimer).slice(0, 2400),
+    copyright: (optionalStr(input.copyright)?.trim() ?? DEFAULT_FOOTER_CONTENT.copyright).slice(0, 220),
+    credits: (optionalStr(input.credits)?.trim() ?? DEFAULT_FOOTER_CONTENT.credits).slice(0, 320),
+    socials: socials ?? DEFAULT_FOOTER_CONTENT.socials,
   };
 }

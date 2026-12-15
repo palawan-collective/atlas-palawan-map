@@ -55,9 +55,10 @@ describe('StoriesAndPulseSection', () => {
   });
 });
 
-describe('AdminBackOfficeModal 4-workspace CMS', () => {
-  it('switches across Directory, Featured & Hero, Island Stories, and Happening Now tabs', async () => {
+describe('AdminBackOfficeModal 5-workspace CMS', () => {
+  it('switches across Directory, Featured & Hero, Island Stories, Happening Now, and Footer & Legal tabs', async () => {
     const onSaveEditorialConfig = vi.fn();
+    const onSaveFooterContent = vi.fn();
 
     await act(async () => {
       render(
@@ -77,6 +78,7 @@ describe('AdminBackOfficeModal 4-workspace CMS', () => {
           onDeletePulse={noop}
           editorialConfig={DEFAULT_EDITORIAL_CONFIG}
           onSaveEditorialConfig={onSaveEditorialConfig}
+          onSaveFooterContent={onSaveFooterContent}
         />
       );
     });
@@ -106,5 +108,22 @@ describe('AdminBackOfficeModal 4-workspace CMS', () => {
       fireEvent.click(screen.getByRole('button', { name: /Happening Now/i }));
     });
     expect(screen.getByText(/What's happening on the island right now/i)).toBeTruthy();
+
+    // Switch to Footer & Legal and save the copy through the real workspace
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Footer & Legal/i }));
+    });
+    expect(screen.getByText(/Footer, Social & Legal Copy/i)).toBeTruthy();
+    expect(screen.getByText(/Travel Disclaimer/i)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Save Footer/i }));
+    });
+    expect(onSaveFooterContent).toHaveBeenCalledTimes(1);
+    const saved = onSaveFooterContent.mock.calls[0][0];
+    expect(saved.disclaimer).toContain('not affiliated with');
+    expect(saved.copyright).toContain('All rights reserved');
+    expect(saved.email).toBe('agent@merqato.digital');
+    expect(Array.isArray(saved.socials)).toBe(true);
   });
 });

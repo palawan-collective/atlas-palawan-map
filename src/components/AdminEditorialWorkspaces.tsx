@@ -17,6 +17,8 @@ import { PALAWAN_HUBS } from '../data/palawanData';
 import {
   CuratedBadge,
   EditorialConfig,
+  FooterContent,
+  FooterSocial,
   HubId,
   IslandPulseItem,
   IslandStory,
@@ -1072,6 +1074,254 @@ export const PulseWorkspace: React.FC<PulseWorkspaceProps> = ({
           </form>
         )}
       </section>
+    </div>
+  );
+};
+
+
+/* -------------------------------------------------------------------------- */
+/* Footer & Legal Workspace                                                    */
+/* -------------------------------------------------------------------------- */
+
+interface FooterWorkspaceProps {
+  footerContent: FooterContent;
+  onSaveFooterContent: (footer: FooterContent) => void;
+  onToast: (msg: string) => void;
+}
+
+const FOOTER_PLATFORMS: { id: string; label: string }[] = [
+  { id: 'instagram', label: 'Instagram' },
+  { id: 'tiktok', label: 'TikTok' },
+  { id: 'facebook', label: 'Facebook' },
+  { id: 'linkedin', label: 'LinkedIn' },
+  { id: 'youtube', label: 'YouTube' },
+  { id: 'website', label: 'Website' },
+];
+
+const footerTextareaClass = `${inputClass} min-h-[120px] leading-relaxed resize-y`;
+
+export const FooterWorkspace: React.FC<FooterWorkspaceProps> = ({
+  footerContent,
+  onSaveFooterContent,
+  onToast,
+}) => {
+  const [tagline, setTagline] = useState(footerContent.tagline);
+  const [email, setEmail] = useState(footerContent.email);
+  const [address, setAddress] = useState(footerContent.address);
+  const [disclaimer, setDisclaimer] = useState(footerContent.disclaimer);
+  const [copyright, setCopyright] = useState(footerContent.copyright);
+  const [credits, setCredits] = useState(footerContent.credits);
+  const [socials, setSocials] = useState<FooterSocial[]>(footerContent.socials);
+
+  useEffect(() => {
+    setTagline(footerContent.tagline);
+    setEmail(footerContent.email);
+    setAddress(footerContent.address);
+    setDisclaimer(footerContent.disclaimer);
+    setCopyright(footerContent.copyright);
+    setCredits(footerContent.credits);
+    setSocials(footerContent.socials);
+  }, [footerContent]);
+
+  const updateSocialUrl = (index: number, url: string) =>
+    setSocials((prev) => prev.map((item, i) => (i === index ? { ...item, url } : item)));
+
+  const changeSocialPlatform = (index: number, id: string) =>
+    setSocials((prev) =>
+      prev.map((item, i) =>
+        i === index
+          ? { ...item, id, label: FOOTER_PLATFORMS.find((p) => p.id === id)?.label ?? item.label }
+          : item
+      )
+    );
+
+  const removeSocial = (index: number) =>
+    setSocials((prev) => prev.filter((_, i) => i !== index));
+
+  const addSocial = () => {
+    const used = new Set(socials.map((item) => item.id));
+    const next = FOOTER_PLATFORMS.find((platform) => !used.has(platform.id));
+    if (!next) return;
+    setSocials((prev) => [...prev, { id: next.id, label: next.label, url: '' }]);
+  };
+
+  const platformOptionsFor = (index: number) => {
+    const taken = new Set(socials.filter((_, i) => i !== index).map((item) => item.id));
+    return FOOTER_PLATFORMS.filter((platform) => !taken.has(platform.id));
+  };
+
+  const handleSave = () => {
+    onSaveFooterContent({
+      tagline: tagline.trim(),
+      email: email.trim(),
+      address: address.trim(),
+      disclaimer: disclaimer.trim(),
+      copyright: copyright.trim(),
+      credits: credits.trim(),
+      socials: socials.map((item) => ({ ...item, url: item.url.trim() })),
+    });
+    onToast('Updated footer, social links and legal copy.');
+  };
+
+  return (
+    <div className="scroll-pane flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 space-y-6">
+      {/* Brand & Contact */}
+      <div className={`${panelClass} max-w-4xl mx-auto`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-sm font-bold text-white">
+              Footer, Social &amp; Legal Copy
+            </h3>
+            <p className="text-[11px] text-[#94A3B8]">
+              Controls the four-column site footer: tagline, contact details, social icons, the
+              disclaimer, credits and copyright line.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-950 hover:bg-[#F1F5F9]"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Footer</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="sm:col-span-3">
+            <label className={labelClass}>Brand Tagline</label>
+            <input
+              type="text"
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+              placeholder="The verified island guide to Palawan..."
+              className={inputClass}
+            />
+          </div>
+          <div className="sm:col-span-1">
+            <label className={labelClass}>Contact Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="agent@example.com"
+              className={inputClass}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelClass}>Mailing Address</label>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Street, barangay, city, island, postcode"
+              className={inputClass}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Social links */}
+      <div className={`${panelClass} max-w-4xl mx-auto`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-sm font-bold text-white">Social Links</h3>
+            <p className="text-[11px] text-[#94A3B8]">
+              An icon appears in the footer once its link is filled in. Lucide marks are used for
+              Instagram, Facebook and LinkedIn; TikTok uses its monochrome brand glyph.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={addSocial}
+            disabled={socials.length >= FOOTER_PLATFORMS.length}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-bold text-white hover:bg-white/[0.12] disabled:opacity-40"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add social link</span>
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          {socials.map((social, index) => (
+            <div
+              key={`${social.id}-${index}`}
+              className="grid grid-cols-1 sm:grid-cols-[160px_1fr_auto] gap-2"
+            >
+              <select
+                value={social.id}
+                onChange={(e) => changeSocialPlatform(index, e.target.value)}
+                className={selectClass}
+              >
+                {platformOptionsFor(index).map((platform) => (
+                  <option key={platform.id} value={platform.id}>
+                    {platform.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="url"
+                value={social.url}
+                onChange={(e) => updateSocialUrl(index, e.target.value)}
+                placeholder="https://..."
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={() => removeSocial(index)}
+                aria-label={`Remove ${social.label} link`}
+                className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[#94A3B8] hover:border-red-400/40 hover:text-red-300"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+          {socials.length === 0 && (
+            <p className="text-[11px] text-[#64748B]">
+              No social links yet. Add one and it will show in the footer.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Legal */}
+      <div className={`${panelClass} max-w-4xl mx-auto`}>
+        <div>
+          <h3 className="font-display text-sm font-bold text-white">Disclaimer &amp; Credits</h3>
+          <p className="text-[11px] text-[#94A3B8]">
+            The disclaimer is the legal shield for the site — keep it visible. Credits attribute
+            map and data sources as their licenses require.
+          </p>
+        </div>
+        <div>
+          <label className={labelClass}>Travel Disclaimer</label>
+          <textarea
+            value={disclaimer}
+            onChange={(e) => setDisclaimer(e.target.value)}
+            className={footerTextareaClass}
+          />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={labelClass}>Copyright Line</label>
+            <input
+              type="text"
+              value={copyright}
+              onChange={(e) => setCopyright(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>Data Credits</label>
+            <input
+              type="text"
+              value={credits}
+              onChange={(e) => setCredits(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 };
